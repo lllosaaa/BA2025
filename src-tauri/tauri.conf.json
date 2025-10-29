@@ -32,5 +32,15 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ]
+  },
+  "plugins": {
+  "fs": null,
+  "dialog": null,
+  "opener": null,
+  "shell": {
+    "scope": ["npx", "decktape"]
   }
+}
+
+
 }
