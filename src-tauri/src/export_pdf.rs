@@ -11,25 +11,25 @@ pub async fn export_pdf(
     htmlcontent: String,
     _title: String,
 ) -> Result<String, String> {
-    println!("🧾 [export_pdf] Avvio esportazione PDF...");
+    println!("[export_pdf] Starting export PDF...");
 
     // create temporary HTML file
     let tmp_dir = std::env::temp_dir();
     let tmp_path = tmp_dir.join("ba_hs25_export_temp.html");
     fs::write(&tmp_path, &htmlcontent)
-        .map_err(|e| format!("Impossibile creare file temporaneo: {}", e))?;
-    println!("📄 File HTML temporaneo: {:?}", tmp_path);
+        .map_err(|e| format!("Unable to create temporary file: {}", e))?;
+    println!("Temporary HTML file: {:?}", tmp_path);
 
     // show save file dialog
     let Some(output_path) = app
         .dialog()
         .file()
-        .set_title("Salva come PDF")
+        .set_title("Save as PDF")
         .add_filter("PDF", &["pdf"])
         .blocking_save_file()
     else {
         let _ = fs::remove_file(&tmp_path);
-        return Err("Operazione annullata dall'utente.".into());
+        return Err("Operation canceled by user.".into());
     };
 
     // convert FilePath to String
@@ -37,12 +37,12 @@ pub async fn export_pdf(
         FilePath::Path(path_buf) => path_buf.display().to_string(),
         FilePath::Url(url) => url.to_string(),
     };
-    println!("💾 Salvataggio PDF in: {}", output_str);
+    println!("Saving PDF to: {}", output_str);
 
     // find decktape.js path
     let decktape_path = find_decktape_path()
-        .ok_or("Impossibile trovare decktape.js in node_modules.")?;
-    println!("🧩 Percorso DeckTape: {}", decktape_path.display());
+        .ok_or("Unable to find decktape.js in node_modules.")?;
+    println!("DeckTape path: {}", decktape_path.display());
 
     // execute decktape command locally
     let start = Instant::now();
@@ -64,10 +64,9 @@ pub async fn export_pdf(
         "--size", "1280x720",
     ])
     .output()
-    .map_err(|e| format!("Errore eseguendo DeckTape: {}", e))?;
+    .map_err(|e| format!("Error executing DeckTape: {}", e))?;
 
-
-    println!("⏱️ DeckTape completato in {:?}", start.elapsed());
+    println!("DeckTape completed in {:?}", start.elapsed());
 
     // error handling
     if !result.status.success() {
@@ -81,7 +80,7 @@ pub async fn export_pdf(
     // cleanup temporary file
     let _ = fs::remove_file(&tmp_path);
 
-    println!("✅ PDF generato con successo: {}", output_str);
+    println!("PDF generated successfully: {}", output_str);
     Ok(output_str)
 }
 
