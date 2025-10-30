@@ -38,7 +38,7 @@
   "dialog": null,
   "opener": null,
   "shell": {
-    "scope": ["npx", "decktape"]
+    "scope": ["node", "node_modules/decktape/decktape.js"]
   }
 }
 

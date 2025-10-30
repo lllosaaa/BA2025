@@ -11,8 +11,6 @@ export default function App() {
 ## Slide 1
 
 Informazioni e contenuto per la prima slide.
---
-this is a subslide
 
 ---
 # Seconda pagina
@@ -39,7 +37,7 @@ Informazioni e contenuto per l'ultima slide.
   const [tab, setTab] = useState<"edit+thumbs" | "editor" | "preview">("edit+thumbs");
   const [leftWidth, setLeftWidth] = useState<number>(64);
   const [forceReloadKey, setForceReloadKey] = useState<number>(0);
-  const [isExporting, setIsExporting] = useState<boolean>(false); // 🆕 loading state
+  const [isExporting, setIsExporting] = useState<boolean>(false); 
 
   const containerRef = useRef<HTMLDivElement>(null);
   const draggingRef = useRef<boolean>(false);
@@ -57,7 +55,7 @@ Informazioni e contenuto per l'ultima slide.
     URL.revokeObjectURL(url);
   }, [code]);
 
-  // 🖨️ Esportazione PDF tramite Tauri
+  // export PDF via Tauri
   const exportPdf = useCallback(async () => {
     const html = buildExportHtml(code, "presentation");
     try {
@@ -74,10 +72,10 @@ Informazioni e contenuto per l'ultima slide.
     }
   }, [code]);
 
-  // 🔁 Ricarica miniature
+  // reload all thumbnails
   const reloadAllThumbnails = useCallback(() => setForceReloadKey(Date.now()), []);
 
-  // 🔸 Gestione del ridimensionamento editor/preview
+  // divider drag handlers
   const startDrag = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
     draggingRef.current = true;
     (e.currentTarget as HTMLDivElement).setPointerCapture(e.pointerId);
@@ -95,7 +93,7 @@ Informazioni e contenuto per l'ultima slide.
 
   return (
     <div className="app">
-      {/* 🔵 Overlay di caricamento */}
+      {/* overlay of loading spinner */}
       {isExporting && (
         <div className="loading-overlay">
           <div className="loading-box">
@@ -105,7 +103,7 @@ Informazioni e contenuto per l'ultima slide.
         </div>
       )}
 
-      {/* 🔹 Barra superiore */}
+      {/* superior bar */}
       <div className="topbar">
         <div className="left">
           <strong>Presenter</strong>
@@ -145,9 +143,9 @@ Informazioni e contenuto per l'ultima slide.
         </div>
       </div>
 
-      {/* 🔸 Contenuto principale */}
+      {/* main content */}
       <div className="content">
-        {/* 🧩 Editor + Miniature con divider */}
+        {/* Editor + Thumbnails with divider */}
         {tab === "edit+thumbs" && (
           <div
             className="split-container"
@@ -184,7 +182,7 @@ Informazioni e contenuto per l'ultima slide.
           </div>
         )}
 
-        {/* ✏️ Solo editor */}
+        {/* only editor */}
         {tab === "editor" && (
           <section className="pane editor-pane fullscreen">
             <textarea
@@ -196,7 +194,7 @@ Informazioni e contenuto per l'ultima slide.
           </section>
         )}
 
-        {/* 🖥️ Preview full screen */}
+        {/* Preview full screen */}
         {tab === "preview" && (
           <section className="pane preview-pane fullscreen">
             <Preview code={code} mode="preview" />
