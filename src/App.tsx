@@ -1,9 +1,9 @@
-import { useState, useCallback, useRef } from "react";
+import { useState, useCallback, useRef, useMemo } from "react";
 import PreviewThumbnails, { PreviewThumbnailsRef } from "./components/PreviewThumbnails";
 import Preview from "./components/Preview";
 import { buildExportHtml } from "./core/exportHtml";
 import "./styles.css";
-
+import { invoke } from "@tauri-apps/api/core";
 
 export default function App() {
   const [code, setCode] = useState<string>(
@@ -11,8 +11,6 @@ export default function App() {
 ## Slide 1
 
 Informazioni e contenuto per la prima slide.
---
- this is a subslide
 
 ---
 # Seconda pagina
@@ -36,28 +34,44 @@ Informazioni e contenuto per l'ultima slide.
 `
   );
 
-  // Tab: editor+miniature | editor | preview
   const [tab, setTab] = useState<"edit+thumbs" | "editor" | "preview">("edit+thumbs");
+  const [leftWidth, setLeftWidth] = useState<number>(64);
+  const [forceReloadKey, setForceReloadKey] = useState<number>(0);
+  const [isExporting, setIsExporting] = useState<boolean>(false);
 
-  const exportHtml = useCallback(() => {
-  const html = buildExportHtml(code, "Moonslide Presentation");
-
-  const blob = new Blob([html], { type: "text/html" });
-  const url = URL.createObjectURL(blob);
-
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = "presentation.html";
-  a.click();
-
-  URL.revokeObjectURL(url);
-}, [code]);
-
-
-  // Ridimensionamento pannelli (in %)
-  const [leftWidth, setLeftWidth] = useState<number>(64); // editor
   const containerRef = useRef<HTMLDivElement>(null);
   const draggingRef = useRef<boolean>(false);
+  const thumbRef = useRef<PreviewThumbnailsRef>(null);
+
+  // save HTML for export
+  const htmlExport = useMemo(() => buildExportHtml(code, "Presentazione"), [code]);
+
+  const exportHtml = useCallback(() => {
+    const blob = new Blob([htmlExport], { type: "text/html" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "presentation.html";
+    a.click();
+    URL.revokeObjectURL(url);
+  }, [htmlExport]);
+
+  const exportPdf = useCallback(async () => {
+    try {
+      setIsExporting(true);
+      const result = await invoke<string>("export_pdf", {
+        htmlcontent: htmlExport,  // use the htmlExport variable
+        title: "Presentazione",
+      });
+      alert(`✅ PDF exported successfully:\n${result}`);
+    } catch (err) {
+      alert(`❌ Error exporting PDF:\n${err}`);
+    } finally {
+      setIsExporting(false);
+    }
+  }, [htmlExport]);
+
+  const reloadAllThumbnails = useCallback(() => setForceReloadKey(Date.now()), []);
 
   const startDrag = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
     draggingRef.current = true;
@@ -67,50 +81,43 @@ Informazioni e contenuto per l'ultima slide.
     if (!draggingRef.current || !containerRef.current) return;
     const rect = containerRef.current.getBoundingClientRect();
     let pct = ((e.clientX - rect.left) / rect.width) * 100;
-    // clamp per non schiacciare troppo i pannelli
     pct = Math.max(30, Math.min(80, pct));
     setLeftWidth(pct);
   }, []);
-  const endDrag = useCallback(() => {
-    draggingRef.current = false;
-  }, []);
-
-  const [forceReloadKey, setForceReloadKey] = useState<number>(0);
-  const thumbRef = useRef<PreviewThumbnailsRef>(null);
-
-  const reloadAllThumbnails = useCallback(() => {
-    setForceReloadKey(Date.now());
-  }, []);
+  const endDrag = useCallback(() => (draggingRef.current = false), []);
 
   return (
     <div className="app">
+      {isExporting && (
+        <div className="loading-overlay">
+          <div className="loading-box">
+            <div className="spinner" />
+            <p>Esportazione PDF in corso…</p>
+          </div>
+        </div>
+      )}
+
       <div className="topbar">
-        <div className="left"><strong>Moonslide Clone</strong></div>
+        <div className="left"><strong>Presenter</strong></div>
         <div className="center">
-          <button className={tab === "edit+thumbs" ? "active" : ""} onClick={() => setTab("edit+thumbs")}>
-            Editor + Miniature
-          </button>
-          <button className={tab === "editor" ? "active" : ""} onClick={() => setTab("editor")}>
-            Editor
-          </button>
-          <button className={tab === "preview" ? "active" : ""} onClick={() => setTab("preview")}>
-            Preview
-          </button>
+          <button className={tab === "edit+thumbs" ? "active" : ""} onClick={() => setTab("edit+thumbs")}>Editor + Miniature</button>
+          <button className={tab === "editor" ? "active" : ""} onClick={() => setTab("editor")}>Editor</button>
+          <button className={tab === "preview" ? "active" : ""} onClick={() => setTab("preview")}>Preview</button>
         </div>
         <div className="right">
-          <div className="right">
           {tab !== "preview" && (
             <>
               <button onClick={reloadAllThumbnails}>↻ Ricarica</button>
               <button onClick={exportHtml}>⬇️ Esporta HTML</button>
+              <button onClick={exportPdf} disabled={isExporting}>
+                {isExporting ? "🖨️ Esportazione…" : "🖨️ Esporta PDF"}
+              </button>
             </>
           )}
-        </div>
         </div>
       </div>
 
       <div className="content">
-        {/* 🧩 Editor + Miniature con divider draggable */}
         {tab === "edit+thumbs" && (
           <div
             className="split-container"
@@ -120,10 +127,7 @@ Informazioni e contenuto per l'ultima slide.
             onPointerCancel={endDrag}
             onPointerLeave={endDrag}
           >
-            <section
-              className="pane editor-pane"
-              style={{ width: `${leftWidth}%` }}
-            >
+            <section className="pane editor-pane" style={{ width: `${leftWidth}%` }}>
               <textarea
                 value={code}
                 onChange={(e) => setCode(e.target.value)}
@@ -134,10 +138,7 @@ Informazioni e contenuto per l'ultima slide.
 
             <div className="resizer" onPointerDown={startDrag} />
 
-            <section
-              className="pane thumbnails-pane"
-              style={{ width: `${100 - leftWidth}%` }}
-            >
+            <section className="pane thumbnails-pane" style={{ width: `${100 - leftWidth}%` }}>
               <div className="pane-body">
                 <PreviewThumbnails
                   ref={thumbRef}
@@ -150,7 +151,6 @@ Informazioni e contenuto per l'ultima slide.
           </div>
         )}
 
-        {/* ✏️ Solo editor */}
         {tab === "editor" && (
           <section className="pane editor-pane fullscreen">
             <textarea
@@ -162,7 +162,6 @@ Informazioni e contenuto per l'ultima slide.
           </section>
         )}
 
-        {/* 🖥 Preview full screen */}
         {tab === "preview" && (
           <section className="pane preview-pane fullscreen">
             <Preview code={code} mode="preview" />
