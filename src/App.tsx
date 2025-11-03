@@ -4,9 +4,10 @@ import Preview from "./components/Preview";
 import { buildExportHtml } from "./core/exportHtml";
 import "./styles.css";
 import { invoke } from "@tauri-apps/api/core";
-import MonacoEditor from "./components/MonacoEditor";
+import MonacoEditor, { MonacoEditorRef } from "./components/MonacoEditor";
+import SnippetDropdown from "./components/SnippetDropdown";
 
-// --- Custom hook: debounce a value (to avoid excessive re-rendering)
+// --- debounce hook
 function useDebouncedValue<T>(value: T, delay: number): T {
   const [debounced, setDebounced] = useState(value);
   useEffect(() => {
@@ -18,28 +19,28 @@ function useDebouncedValue<T>(value: T, delay: number): T {
 
 export default function App() {
   const [code, setCode] = useState<string>(
-`# Presentazione
+`# Presentation
 ## Slide 1
 
-Informazioni e contenuto per la prima slide.
+Content for the first slide.
 
 ---
-# Seconda pagina
+# Second page
 ## Slide 2
 
-Informazioni e contenuto per la seconda slide.
+More content for the second slide.
 
 ---
-# Terza pagina
+# Third page
 ## Slide 3
 
-Informazioni e contenuto per la terza slide.
+Some text for the third slide.
 
 ---
-# Quarta pagina
+# Fourth page
 ## Slide 4
 
-Informazioni e contenuto per l'ultima slide.`
+Last slide of the presentation.`
   );
 
   const [tab, setTab] = useState<"edit+thumbs" | "editor" | "preview">("edit+thumbs");
@@ -50,14 +51,14 @@ Informazioni e contenuto per l'ultima slide.`
 
   const containerRef = useRef<HTMLDivElement>(null);
   const thumbRef = useRef<PreviewThumbnailsRef>(null);
+  const editorRef = useRef<MonacoEditorRef>(null);
 
-  // Debounced markdown content for live rendering
   const debouncedCode = useDebouncedValue(code, 300);
+  const htmlExport = useMemo(
+    () => buildExportHtml(debouncedCode, "Presentation"),
+    [debouncedCode]
+  );
 
-  // Build HTML for export from the debounced code
-  const htmlExport = useMemo(() => buildExportHtml(debouncedCode, "Presentazione"), [debouncedCode]);
-
-  // --- Export handlers
   const exportHtml = useCallback(() => {
     const blob = new Blob([htmlExport], { type: "text/html" });
     const url = URL.createObjectURL(blob);
@@ -73,7 +74,7 @@ Informazioni e contenuto per l'ultima slide.`
       setIsExporting(true);
       const result = await invoke<string>("export_pdf", {
         htmlcontent: htmlExport,
-        title: "Presentazione",
+        title: "Presentation",
       });
       alert(`✅ PDF exported successfully:\n${result}`);
     } catch (err) {
@@ -83,26 +84,27 @@ Informazioni e contenuto per l'ultima slide.`
     }
   }, [htmlExport]);
 
-  // --- Handle split drag
+  // --- resizer logic
   const startDrag = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
     setIsDragging(true);
     (e.currentTarget as HTMLDivElement).setPointerCapture(e.pointerId);
   }, []);
-
-  const onPointerMove = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
-    if (!isDragging || !containerRef.current) return;
-    const rect = containerRef.current.getBoundingClientRect();
-    let pct = ((e.clientX - rect.left) / rect.width) * 100;
-    pct = Math.max(25, Math.min(75, pct));
-    setLeftWidth(pct);
-  }, [isDragging]);
-
+  const onPointerMove = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      if (!isDragging || !containerRef.current) return;
+      const rect = containerRef.current.getBoundingClientRect();
+      let pct = ((e.clientX - rect.left) / rect.width) * 100;
+      pct = Math.max(25, Math.min(75, pct));
+      setLeftWidth(pct);
+    },
+    [isDragging]
+  );
   const endDrag = useCallback(() => setIsDragging(false), []);
 
-  // --- Auto-refresh thumbnails after user stops typing (with small delay)
+  // --- auto refresh thumbnails
   useEffect(() => {
     if (tab !== "edit+thumbs") return;
-    const delay = 800; // ms after user stops typing
+    const delay = 800;
     const timer = setTimeout(() => setForceReloadKey(Date.now()), delay);
     return () => clearTimeout(timer);
   }, [debouncedCode, tab]);
@@ -113,24 +115,48 @@ Informazioni e contenuto per l'ultima slide.`
         <div className="loading-overlay">
           <div className="loading-box">
             <div className="spinner" />
-            <p>Esportazione PDF in corso…</p>
+            <p>Exporting PDF…</p>
           </div>
         </div>
       )}
 
       <div className="topbar">
-        <div className="left"><strong>Presenter</strong></div>
-        <div className="center">
-          <button className={tab === "edit+thumbs" ? "active" : ""} onClick={() => setTab("edit+thumbs")}>Editor + Miniature</button>
-          <button className={tab === "editor" ? "active" : ""} onClick={() => setTab("editor")}>Editor</button>
-          <button className={tab === "preview" ? "active" : ""} onClick={() => setTab("preview")}>Preview</button>
+        <div className="left">
+          <strong>Presenter</strong>
         </div>
+
+        <div className="center">
+          <button
+            className={tab === "edit+thumbs" ? "active" : ""}
+            onClick={() => setTab("edit+thumbs")}
+          >
+            Editor + Thumbnails
+          </button>
+          <button
+            className={tab === "editor" ? "active" : ""}
+            onClick={() => setTab("editor")}
+          >
+            Editor
+          </button>
+          <button
+            className={tab === "preview" ? "active" : ""}
+            onClick={() => setTab("preview")}
+          >
+            Preview
+          </button>
+        </div>
+
         <div className="right">
+          {/* 🔹 Dropdown for snippets */}
+          <SnippetDropdown
+            onInsert={(text) => editorRef.current?.insertSnippet(text)}
+          />
+
           {tab !== "preview" && (
             <>
-              <button onClick={exportHtml}>⬇️ Esporta HTML</button>
+              <button onClick={exportHtml}>⬇️ Export HTML</button>
               <button onClick={exportPdf} disabled={isExporting}>
-                {isExporting ? "🖨️ Esportazione…" : "🖨️ Esporta PDF"}
+                {isExporting ? "🖨️ Exporting…" : "🖨️ Export PDF"}
               </button>
             </>
           )}
@@ -138,6 +164,7 @@ Informazioni e contenuto per l'ultima slide.`
       </div>
 
       <div className="content">
+        {/* --- Combined mode (editor + thumbnails) --- */}
         {tab === "edit+thumbs" && (
           <div
             className="split-container"
@@ -147,8 +174,16 @@ Informazioni e contenuto per l'ultima slide.`
             onPointerCancel={endDrag}
             onPointerLeave={endDrag}
           >
-            <section className="pane editor-pane" style={{ width: `${leftWidth}%` }}>
-              <MonacoEditor value={code} onChange={setCode} language="markdown" />
+            <section
+              className="pane editor-pane"
+              style={{ width: `${leftWidth}%` }}
+            >
+              <MonacoEditor
+                ref={editorRef}
+                value={code}
+                onChange={setCode}
+                language="markdown"
+              />
             </section>
 
             <div
@@ -156,12 +191,15 @@ Informazioni e contenuto per l'ultima slide.`
               onPointerDown={startDrag}
             />
 
-            <section className="pane thumbnails-pane" style={{ width: `${100 - leftWidth}%` }}>
+            <section
+              className="pane thumbnails-pane"
+              style={{ width: `${100 - leftWidth}%` }}
+            >
               <div className="pane-body">
                 <PreviewThumbnails
                   ref={thumbRef}
                   code={debouncedCode}
-                  title="Anteprima"
+                  title="Preview"
                   forceReloadKey={forceReloadKey}
                 />
               </div>
@@ -169,12 +207,22 @@ Informazioni e contenuto per l'ultima slide.`
           </div>
         )}
 
+        {/* --- Editor fullscreen --- */}
         {tab === "editor" && (
-          <section className="pane editor-pane fullscreen">
-            <MonacoEditor value={code} onChange={setCode} language="markdown" />
+          <section
+            className="pane editor-pane fullscreen"
+            style={{ display: "flex" }}
+          >
+            <MonacoEditor
+              ref={editorRef}
+              value={code}
+              onChange={setCode}
+              language="markdown"
+            />
           </section>
         )}
 
+        {/* --- Preview fullscreen --- */}
         {tab === "preview" && (
           <section className="pane preview-pane fullscreen">
             <Preview code={debouncedCode} mode="preview" />
