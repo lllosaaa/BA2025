@@ -5,7 +5,7 @@ import { buildExportHtml } from "./core/exportHtml";
 import "./styles.css";
 import { invoke } from "@tauri-apps/api/core";
 import MonacoEditor, { MonacoEditorRef } from "./components/MonacoEditor";
-import SnippetDropdown from "./components/SnippetDropdown";
+import InsertToolbar from "./components/InsertToolbar";
 
 // --- debounce hook
 function useDebouncedValue<T>(value: T, delay: number): T {
@@ -54,10 +54,7 @@ Last slide of the presentation.`
   const editorRef = useRef<MonacoEditorRef>(null);
 
   const debouncedCode = useDebouncedValue(code, 300);
-  const htmlExport = useMemo(
-    () => buildExportHtml(debouncedCode, "Presentation"),
-    [debouncedCode]
-  );
+  const htmlExport = useMemo(() => buildExportHtml(debouncedCode, "Presentation"), [debouncedCode]);
 
   const exportHtml = useCallback(() => {
     const blob = new Blob([htmlExport], { type: "text/html" });
@@ -84,21 +81,18 @@ Last slide of the presentation.`
     }
   }, [htmlExport]);
 
-  // --- resizer logic
+  // --- resizer
   const startDrag = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
     setIsDragging(true);
     (e.currentTarget as HTMLDivElement).setPointerCapture(e.pointerId);
   }, []);
-  const onPointerMove = useCallback(
-    (e: React.PointerEvent<HTMLDivElement>) => {
-      if (!isDragging || !containerRef.current) return;
-      const rect = containerRef.current.getBoundingClientRect();
-      let pct = ((e.clientX - rect.left) / rect.width) * 100;
-      pct = Math.max(25, Math.min(75, pct));
-      setLeftWidth(pct);
-    },
-    [isDragging]
-  );
+  const onPointerMove = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
+    if (!isDragging || !containerRef.current) return;
+    const rect = containerRef.current.getBoundingClientRect();
+    let pct = ((e.clientX - rect.left) / rect.width) * 100;
+    pct = Math.max(25, Math.min(75, pct));
+    setLeftWidth(pct);
+  }, [isDragging]);
   const endDrag = useCallback(() => setIsDragging(false), []);
 
   // --- auto refresh thumbnails
@@ -121,37 +115,13 @@ Last slide of the presentation.`
       )}
 
       <div className="topbar">
-        <div className="left">
-          <strong>Presenter</strong>
-        </div>
-
+        <div className="left"><strong>Presenter</strong></div>
         <div className="center">
-          <button
-            className={tab === "edit+thumbs" ? "active" : ""}
-            onClick={() => setTab("edit+thumbs")}
-          >
-            Editor + Thumbnails
-          </button>
-          <button
-            className={tab === "editor" ? "active" : ""}
-            onClick={() => setTab("editor")}
-          >
-            Editor
-          </button>
-          <button
-            className={tab === "preview" ? "active" : ""}
-            onClick={() => setTab("preview")}
-          >
-            Preview
-          </button>
+          <button className={tab === "edit+thumbs" ? "active" : ""} onClick={() => setTab("edit+thumbs")}>Editor + Thumbnails</button>
+          <button className={tab === "editor" ? "active" : ""} onClick={() => setTab("editor")}>Editor</button>
+          <button className={tab === "preview" ? "active" : ""} onClick={() => setTab("preview")}>Preview</button>
         </div>
-
         <div className="right">
-          {/* 🔹 Dropdown for snippets */}
-          <SnippetDropdown
-            onInsert={(text) => editorRef.current?.insertSnippet(text)}
-          />
-
           {tab !== "preview" && (
             <>
               <button onClick={exportHtml}>⬇️ Export HTML</button>
@@ -164,7 +134,6 @@ Last slide of the presentation.`
       </div>
 
       <div className="content">
-        {/* --- Combined mode (editor + thumbnails) --- */}
         {tab === "edit+thumbs" && (
           <div
             className="split-container"
@@ -176,25 +145,46 @@ Last slide of the presentation.`
           >
             <section
               className="pane editor-pane"
-              style={{ width: `${leftWidth}%` }}
+              style={{
+                width: `${leftWidth}%`,
+                display: "flex",
+                flexDirection: "row",
+                alignItems: "stretch",
+                overflow: "visible", // tooltip visible
+              }}
             >
-              <MonacoEditor
-                ref={editorRef}
-                value={code}
-                onChange={setCode}
-                language="markdown"
-              />
+              {/* Toolbar container */}
+              <div
+                style={{
+                  display: "flex",
+                  flexDirection: "column",
+                  background: "#1a1b1f",
+                  borderRight: "1px solid #2a2b31",
+                  width: 48,
+                  flexShrink: 0,
+                  height: "100%",
+                  overflow: "visible",
+                  position: "relative",
+                  zIndex: 10, // above editor
+                }}
+              >
+                <InsertToolbar onInsert={(snippet) => editorRef.current?.insertSnippet(snippet)} />
+              </div>
+
+              {/* Monaco editor */}
+              <div style={{ flex: 1, height: "100%" }}>
+                <MonacoEditor
+                  ref={editorRef}
+                  value={code}
+                  onChange={setCode}
+                  language="markdown"
+                />
+              </div>
             </section>
 
-            <div
-              className={`resizer ${isDragging ? "active" : ""}`}
-              onPointerDown={startDrag}
-            />
+            <div className={`resizer ${isDragging ? "active" : ""}`} onPointerDown={startDrag} />
 
-            <section
-              className="pane thumbnails-pane"
-              style={{ width: `${100 - leftWidth}%` }}
-            >
+            <section className="pane thumbnails-pane" style={{ width: `${100 - leftWidth}%` }}>
               <div className="pane-body">
                 <PreviewThumbnails
                   ref={thumbRef}
@@ -207,22 +197,15 @@ Last slide of the presentation.`
           </div>
         )}
 
-        {/* --- Editor fullscreen --- */}
         {tab === "editor" && (
-          <section
-            className="pane editor-pane fullscreen"
-            style={{ display: "flex" }}
-          >
-            <MonacoEditor
-              ref={editorRef}
-              value={code}
-              onChange={setCode}
-              language="markdown"
-            />
+          <section className="pane editor-pane fullscreen" style={{ display: "flex" }}>
+            <InsertToolbar onInsert={(snippet) => editorRef.current?.insertSnippet(snippet)} />
+            <div style={{ flex: 1 }}>
+              <MonacoEditor ref={editorRef} value={code} onChange={setCode} language="markdown" />
+            </div>
           </section>
         )}
 
-        {/* --- Preview fullscreen --- */}
         {tab === "preview" && (
           <section className="pane preview-pane fullscreen">
             <Preview code={debouncedCode} mode="preview" />

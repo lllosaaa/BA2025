@@ -303,3 +303,15 @@ html, body, #root {
     transform: rotate(360deg);
   }
 }
+
+/* ─────────────── Toolbar Tooltip ─────────────── */
+.toolbar-tooltip::before {
+  content: "";
+  position: absolute;
+  left: -5px;
+  top: 50%;
+  transform: translateY(-50%);
+  border-width: 5px;
+  border-style: solid;
+  border-color: transparent #2b2e34 transparent transparent;
+}
