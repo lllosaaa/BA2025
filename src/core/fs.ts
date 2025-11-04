@@ -6,6 +6,7 @@
 
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { readTextFile, writeTextFile } from "@tauri-apps/plugin-fs";
+import { addRecentFile } from "./recent"; // track recent files
 
 /**
  * Opens an existing presentation file from disk.
@@ -18,6 +19,15 @@ export async function openProject(): Promise<{ path: string; content: string } |
   if (!selected || typeof selected !== "string") return null;
 
   const content = await readTextFile(selected);
+
+  // add to recent files list
+  try {
+    await addRecentFile(selected);
+    console.log("🕓 Added to recent files:", selected);
+  } catch (e) {
+    console.warn("⚠️ Failed to update recent files:", e);
+  }
+
   return { path: selected, content };
 }
 
@@ -59,6 +69,14 @@ export async function saveProject(
   await writeTextFile(path, content).catch((err) => {
     console.error("❌ Write failed:", err);
   });
+
+  //track in recent files
+  try {
+    await addRecentFile(path);
+    console.log("🕓 Updated recent files with:", path);
+  } catch (e) {
+    console.warn("⚠️ Failed to update recent files:", e);
+  }
 
   return path;
 }
