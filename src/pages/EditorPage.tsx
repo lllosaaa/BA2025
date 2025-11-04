@@ -1,3 +1,9 @@
+// src/pages/EditorPage.tsx
+// ----------------------------------------------------
+// Markdown editor page with live preview, save/export,
+// PDF generation and theme selection for Reveal.js export.
+// ----------------------------------------------------
+
 import { useState, useCallback, useRef, useMemo, useEffect } from "react";
 import PreviewThumbnails, { PreviewThumbnailsRef } from "../components/PreviewThumbnails";
 import Preview from "../components/Preview";
@@ -32,13 +38,19 @@ export default function EditorPage({ initialContent, filePath, onBack }: EditorP
   const [forceReloadKey, setForceReloadKey] = useState<number>(0);
   const [isExporting, setIsExporting] = useState<boolean>(false);
   const [isDragging, setIsDragging] = useState(false);
+  const [theme, setTheme] = useState<string>("black");
 
   const containerRef = useRef<HTMLDivElement>(null);
   const thumbRef = useRef<PreviewThumbnailsRef>(null);
   const editorRef = useRef<MonacoEditorRef>(null);
 
   const debouncedCode = useDebouncedValue(code, 300);
-  const htmlExport = useMemo(() => buildExportHtml(debouncedCode, "Presentation"), [debouncedCode]);
+
+  // Build HTML presentation using current theme
+  const htmlExport = useMemo(
+    () => buildExportHtml(debouncedCode, "Presentation", theme),
+    [debouncedCode, theme]
+  );
 
   // --- EXPORT HTML
   const exportHtml = useCallback(() => {
@@ -89,13 +101,16 @@ export default function EditorPage({ initialContent, filePath, onBack }: EditorP
     setIsDragging(true);
     (e.currentTarget as HTMLDivElement).setPointerCapture(e.pointerId);
   }, []);
-  const onPointerMove = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
-    if (!isDragging || !containerRef.current) return;
-    const rect = containerRef.current.getBoundingClientRect();
-    let pct = ((e.clientX - rect.left) / rect.width) * 100;
-    pct = Math.max(25, Math.min(75, pct));
-    setLeftWidth(pct);
-  }, [isDragging]);
+  const onPointerMove = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      if (!isDragging || !containerRef.current) return;
+      const rect = containerRef.current.getBoundingClientRect();
+      let pct = ((e.clientX - rect.left) / rect.width) * 100;
+      pct = Math.max(25, Math.min(75, pct));
+      setLeftWidth(pct);
+    },
+    [isDragging]
+  );
   const endDrag = useCallback(() => setIsDragging(false), []);
 
   // --- auto refresh thumbnails
@@ -122,20 +137,46 @@ export default function EditorPage({ initialContent, filePath, onBack }: EditorP
           <button onClick={onBack}>← Home</button> &nbsp;
           <strong>{currentPath ? currentPath.split("/").pop() : "Untitled"}</strong>
         </div>
+
         <div className="center">
-          <button className={tab === "edit+thumbs" ? "active" : ""} onClick={() => setTab("edit+thumbs")}>
+          <button
+            className={tab === "edit+thumbs" ? "active" : ""}
+            onClick={() => setTab("edit+thumbs")}
+          >
             Editor + Thumbnails
           </button>
-          <button className={tab === "editor" ? "active" : ""} onClick={() => setTab("editor")}>
+          <button
+            className={tab === "editor" ? "active" : ""}
+            onClick={() => setTab("editor")}
+          >
             Editor
           </button>
-          <button className={tab === "preview" ? "active" : ""} onClick={() => setTab("preview")}>
+          <button
+            className={tab === "preview" ? "active" : ""}
+            onClick={() => setTab("preview")}
+          >
             Preview
           </button>
         </div>
+
         <div className="right">
           {tab !== "preview" && (
             <>
+              <label htmlFor="themeSelect">Theme:</label>
+              <select
+                id="themeSelect"
+                value={theme}
+                onChange={(e) => setTheme(e.target.value)}
+              >
+                <option value="black">Black</option>
+                <option value="white">White</option>
+                <option value="moon">Moon</option>
+                <option value="night">Night</option>
+                <option value="simple">Simple</option>
+                <option value="serif">Serif</option>
+                <option value="solarized">Solarized</option>
+              </select>
+
               <button onClick={handleSave}>💾 Save</button>
               <button onClick={handleSaveAs}>📝 Save As…</button>
               <button onClick={exportHtml}>⬇️ Export HTML</button>
@@ -187,10 +228,17 @@ export default function EditorPage({ initialContent, filePath, onBack }: EditorP
                 zIndex: 10,
               }}
             >
-              <InsertToolbar onInsert={(snippet) => editorRef.current?.insertSnippet(snippet)} />
+              <InsertToolbar
+                onInsert={(snippet) => editorRef.current?.insertSnippet(snippet)}
+              />
             </div>
             <div style={{ flex: 1, height: "100%" }}>
-              <MonacoEditor ref={editorRef} value={code} onChange={setCode} language="markdown" />
+              <MonacoEditor
+                ref={editorRef}
+                value={code}
+                onChange={setCode}
+                language="markdown"
+              />
             </div>
           </section>
 
@@ -218,6 +266,7 @@ export default function EditorPage({ initialContent, filePath, onBack }: EditorP
                 code={debouncedCode}
                 title="Preview"
                 forceReloadKey={forceReloadKey}
+                theme={theme}
               />
             </div>
           </section>
@@ -250,17 +299,24 @@ export default function EditorPage({ initialContent, filePath, onBack }: EditorP
               zIndex: 10,
             }}
           >
-            <InsertToolbar onInsert={(snippet) => editorRef.current?.insertSnippet(snippet)} />
+            <InsertToolbar
+              onInsert={(snippet) => editorRef.current?.insertSnippet(snippet)}
+            />
           </div>
           <div style={{ flex: 1, height: "100%", overflow: "hidden" }}>
-            <MonacoEditor ref={editorRef} value={code} onChange={setCode} language="markdown" />
+            <MonacoEditor
+              ref={editorRef}
+              value={code}
+              onChange={setCode}
+              language="markdown"
+            />
           </div>
         </section>
       )}
 
       {tab === "preview" && (
         <section className="pane preview-pane fullscreen">
-          <Preview code={debouncedCode} mode="preview" />
+          <Preview code={debouncedCode} mode="preview" theme={theme} />
         </section>
       )}
     </div>

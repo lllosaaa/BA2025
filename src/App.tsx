@@ -21,7 +21,6 @@ export default function App() {
   useEffect(() => {
     (async () => {
       try {
-        // Example payload with one recent file entry
         const payload = JSON.stringify([
           {
             path: "/Users/mattia/Desktop/presentazione_test.md",
@@ -84,6 +83,7 @@ More content for the second slide.`,
     );
   }
 
+  // EditorPage now includes theme + export HTML system
   return (
     <EditorPage
       initialContent={project.content}

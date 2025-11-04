@@ -1,40 +1,66 @@
 // src/core/exportHtml.ts
+// ----------------------------------------------------
+// Builds a standalone HTML presentation using Reveal.js.
+// Supports dynamic theme selection for export.
+// ----------------------------------------------------
+
 import { toSlidesHtml } from "./markdown";
 
-export function buildExportHtml(markdown: string, title = "Presentation"): string {
-  const slidesHtml = toSlidesHtml(markdown).join("\n");
+/**
+ * Build a standalone HTML presentation from Markdown.
+ * @param markdown - The Markdown source.
+ * @param title - The presentation title.
+ * @param theme - Reveal.js theme name (e.g. "black", "white", "moon").
+ */
+export function buildExportHtml(markdown: string, title: string, theme: string): string {
+  const slidesHtml = toSlidesHtml(markdown);
 
   return `<!doctype html>
-<html lang="en">
+<html>
 <head>
-  <meta charset="utf-8"/>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1.0">
   <title>${title}</title>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 
-  <!-- Reveal.js from CDN -->
+  <!-- Core Reveal.js styles -->
   <link rel="stylesheet" href="https://unpkg.com/reveal.js/dist/reveal.css">
-  <link rel="stylesheet" href="https://unpkg.com/reveal.js/dist/theme/black.css" id="theme">
-  <script src="https://unpkg.com/reveal.js/dist/reveal.js"></script>
+
+  <!-- Dynamic theme -->
+  <link rel="stylesheet" href="https://unpkg.com/reveal.js/dist/theme/${theme}.css" id="theme">
 
   <style>
-    body { background: #000; color: #fff; }
-    .reveal section img { max-width: 100%; height: auto; }
+    /* Ensure full-screen layout */
+    html, body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      padding: 0;
+      background: #000;
+      overflow: hidden;
+    }
+
+    .reveal {
+      width: 100%;
+      height: 100%;
+    }
   </style>
 </head>
 <body>
   <div class="reveal">
     <div class="slides">
-${slidesHtml}
+      ${slidesHtml}
     </div>
   </div>
+
+  <script src="https://unpkg.com/reveal.js/dist/reveal.js"></script>
   <script>
     Reveal.initialize({
       hash: true,
-      controls: true,
-      progress: true,
       slideNumber: true,
-      center: true,
-      transition: 'slide'
+      transition: "slide",
+      backgroundTransition: "fade",
+      controls: true,
+      progress: true
     });
   </script>
 </body>

@@ -1,73 +1,87 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import Reveal from 'reveal.js';
-import 'reveal.js/dist/reveal.css';
-import 'reveal.js/dist/theme/black.css';
+// src/components/Preview.tsx
+// ----------------------------------------------------
+// Live Reveal.js preview component.
+// Fixed: dynamic themes now also change background color correctly.
+// ----------------------------------------------------
 
-import { markdownToHtml } from '../core/markdownPipeline';
-import { mdxSectionToHtml } from '../core/mdxRuntime';
-import { MDXProvider } from '@mdx-js/react';
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import Reveal from "reveal.js";
+import "reveal.js/dist/reveal.css";
+import { markdownToHtml } from "../core/markdownPipeline";
+import { mdxSectionToHtml } from "../core/mdxRuntime";
+import { MDXProvider } from "@mdx-js/react";
 
 const MDXComponents = {
   MyBox: (p: React.PropsWithChildren) => (
-    <div style={{ padding: 12, border: '1px solid #444', borderRadius: 12 }}>
+    <div style={{ padding: 12, border: "1px solid #444", borderRadius: 12 }}>
       {p.children}
     </div>
   ),
 };
 
-// --- Detect if the source contains JSX (so we treat it as MDX)
 function looksLikeMdx(src: string) {
   const hasJSX = /<\/?[A-Z][A-Za-z0-9]*\b/.test(src);
   const jsxInsideFence = /```[\s\S]*<\/?[A-Z]/.test(src);
   return hasJSX && !jsxInsideFence;
 }
 
-// --- Split markdown into slides separated by ---
 function splitSlides(src: string): string[] {
   if (!src) return [];
-  const normalized = src.replace(/\r\n/g, '\n').replace(/\n-{2,}\n/g, '\n---\n');
+  const normalized = src.replace(/\r\n/g, "\n").replace(/\n-{2,}\n/g, "\n---\n");
   return normalized
     .split(/\n\s*---+\s*\n/g)
     .map((s) => s.trim())
     .filter(Boolean);
 }
 
-export default function Preview({ code, mode }: { code: string; mode: string }) {
+export default function Preview({
+  code,
+  mode,
+  theme,
+}: {
+  code: string;
+  mode: string;
+  theme: string;
+}) {
   const hostRef = useRef<HTMLDivElement>(null);
   const deckRef = useRef<Reveal.Api | null>(null);
-  const [slidesHtml, setSlidesHtml] = useState<string>('');
+  const [slidesHtml, setSlidesHtml] = useState<string>("");
   const isMDX = useMemo(() => looksLikeMdx(code), [code]);
 
-  // --- Convert Markdown/MDX into HTML <section> slides
+  // Convert Markdown/MDX → HTML
   useEffect(() => {
     let cancelled = false;
 
     async function render() {
       if (!code.trim()) {
-        setSlidesHtml('');
+        setSlidesHtml("");
         return;
       }
 
       const sections = splitSlides(code);
       try {
-        let html = '';
+        let html = "";
         if (isMDX) {
           const rendered = await Promise.all(
             sections.map((sec) => mdxSectionToHtml(sec, MDXComponents))
           );
-          html = rendered.map((chunk) => `<section>${chunk}</section>`).join('\n');
+          html = rendered.map((chunk) => `<section>${chunk}</section>`).join("\n");
         } else {
-          const renderedParts = await Promise.all(sections.map((p) => markdownToHtml(p)));
-          html = renderedParts.map((p) => `<section>${p}</section>`).join('\n');
+          const renderedParts = await Promise.all(
+            sections.map((p) => markdownToHtml(p))
+          );
+          html = renderedParts.map((p) => `<section>${p}</section>`).join("\n");
         }
         if (!cancelled) setSlidesHtml(html);
       } catch (e) {
-        console.error('MDX render failed, fallback to Markdown:', e);
+        console.error("MDX render failed, fallback to Markdown:", e);
         const renderedParts = await Promise.all(
           splitSlides(code).map((p) => markdownToHtml(p))
         );
         if (!cancelled)
-          setSlidesHtml(renderedParts.map((p) => `<section>${p}</section>`).join('\n'));
+          setSlidesHtml(
+            renderedParts.map((p) => `<section>${p}</section>`).join("\n")
+          );
       }
     }
 
@@ -77,7 +91,7 @@ export default function Preview({ code, mode }: { code: string; mode: string }) 
     };
   }, [code, isMDX]);
 
-  // --- Initialize Reveal.js depending on mode (split vs full preview)
+  // Initialize Reveal.js + apply theme
   useEffect(() => {
     if (!hostRef.current) return;
 
@@ -91,26 +105,37 @@ export default function Preview({ code, mode }: { code: string; mode: string }) 
       return;
     }
 
-    hostRef.current.innerHTML = `<div class="reveal"><div class="slides">${slidesHtml}</div></div>`;
-    const revealRoot = hostRef.current.querySelector('.reveal');
+    // Inject Reveal container + theme link + small style override
+    hostRef.current.innerHTML = `
+      <link rel="stylesheet" href="https://unpkg.com/reveal.js/dist/theme/${theme}.css">
+      <style>
+        html, body, .reveal {
+          width: 100%;
+          height: 100%;
+          margin: 0;
+          background: var(--r-background-color, transparent);
+          color: var(--r-main-color, #fff);
+        }
+      </style>
+      <div class="reveal">
+        <div class="slides">${slidesHtml}</div>
+      </div>`;
+
+    const revealRoot = hostRef.current.querySelector(".reveal");
     if (!revealRoot) return;
 
-    // Add embedded mode for split preview
-    if (mode === 'split') {
-      revealRoot.classList.add('embedded');
-    } else {
-      revealRoot.classList.remove('embedded');
-    }
+    if (mode === "split") revealRoot.classList.add("embedded");
+    else revealRoot.classList.remove("embedded");
 
     const revealOptions =
-      mode === 'split'
+      mode === "split"
         ? {
             embedded: true,
             hash: false,
             controls: false,
             progress: false,
             slideNumber: false,
-            transition: 'none' as const,
+            transition: "none" as const,
             viewDistance: 1,
             keyboard: false,
             overview: false,
@@ -126,7 +151,6 @@ export default function Preview({ code, mode }: { code: string; mode: string }) 
             slideNumber: true,
           };
 
-    // Destroy any previous instance before initializing
     if (deckRef.current) {
       try {
         // @ts-ignore
@@ -137,23 +161,23 @@ export default function Preview({ code, mode }: { code: string; mode: string }) 
     // @ts-ignore
     deckRef.current = new Reveal(revealRoot);
     deckRef.current.initialize(revealOptions);
-  }, [slidesHtml, mode]);
+  }, [slidesHtml, mode, theme]);
 
-  // --- Automatically compute scale based on available pane width
+  // Scale dynamically
   useEffect(() => {
-    const pane = hostRef.current?.closest('.preview-pane') as HTMLElement;
+    const pane = hostRef.current?.closest(".preview-pane") as HTMLElement;
     if (!pane) return;
 
     const updateScale = () => {
       const baseWidth = 1000;
       const available = pane.clientWidth;
       const scale = Math.min(available / baseWidth, 0.6);
-      pane.style.setProperty('--scale', scale.toString());
+      pane.style.setProperty("--scale", scale.toString());
     };
 
     updateScale();
-    window.addEventListener('resize', updateScale);
-    return () => window.removeEventListener('resize', updateScale);
+    window.addEventListener("resize", updateScale);
+    return () => window.removeEventListener("resize", updateScale);
   }, []);
 
   return (
@@ -162,13 +186,13 @@ export default function Preview({ code, mode }: { code: string; mode: string }) 
         ref={hostRef}
         className="reveal-host"
         style={{
-          height: '100%',
-          width: '100%',
-          overflowY: 'auto',
-          background: '#111',
-          padding: mode === 'split' ? '10px 0' : 0,
-          display: 'flex',
-          justifyContent: 'center',
+          height: "100%",
+          width: "100%",
+          overflowY: "auto",
+          // ❌ removed fixed background color
+          padding: mode === "split" ? "10px 0" : 0,
+          display: "flex",
+          justifyContent: "center",
         }}
       />
     </MDXProvider>
