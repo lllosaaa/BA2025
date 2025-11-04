@@ -1,14 +1,14 @@
 // src/App.tsx
 // ----------------------------------------------------
 // Entry point of the Presenter app
-// Ensures appDataDir exists on startup (Tauri v2 compatible).
+// Invokes the Rust command to write dynamic JSON content
+// inside ~/Library/Application Support/com.ba-hs25/recent.json
 // ----------------------------------------------------
 
 import { useEffect, useState } from "react";
 import HomePage from "./pages/HomePage";
 import EditorPage from "./pages/EditorPage";
-import { appDataDir } from "@tauri-apps/api/path";
-import { exists, create } from "@tauri-apps/plugin-fs";
+import { invoke } from "@tauri-apps/api/core";
 
 export default function App() {
   const [route, setRoute] = useState<"home" | "editor">("home");
@@ -17,21 +17,25 @@ export default function App() {
   });
   const [initialized, setInitialized] = useState(false);
 
-  // Ensure appDataDir exists when the app starts
+  // ✅ On startup: invoke Rust command to write JSON data in recent.json
   useEffect(() => {
     (async () => {
       try {
-        const dir = await appDataDir();
-        const hasDir = await exists(dir);
-        if (!hasDir) {
-          await create(dir); 
-          console.log("📁 Created appDataDir on startup:", dir);
-        } else {
-          console.log("📂 appDataDir already exists:", dir);
-        }
+        // Example payload with one recent file entry
+        const payload = JSON.stringify([
+          {
+            path: "/Users/mattia/Desktop/presentazione_test.md",
+            lastOpened: new Date().toISOString(),
+          },
+        ]);
+
+        console.log("🚀 Invoking Rust command: write_recent_json");
+        const result = await invoke<string>("write_recent_json", { content: payload });
+        console.log("🧩 Rust response:", result);
       } catch (err) {
-        console.error("❌ Failed to ensure appDataDir:", err);
+        console.error("❌ Failed to invoke write_recent_json:", err);
       }
+
       setInitialized(true);
     })();
   }, []);
@@ -48,7 +52,7 @@ export default function App() {
           fontFamily: "sans-serif",
         }}
       >
-        Initializing…
+        Writing JSON test data…
       </div>
     );
   }

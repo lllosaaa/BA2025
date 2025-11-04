@@ -1,10 +1,12 @@
 // src/core/recent.ts
-// -------------------------------------
-// Manage "recent files" list stored in appDataDir/recent.json
-// -------------------------------------
+// ----------------------------------------------------
+// Simple manager for "recent files" list.
+// Reads/writes an existing file managed by Rust backend:
+// ~/Library/Application Support/com.ba-hs25/recent.json
+// ----------------------------------------------------
 
-import { readTextFile, writeTextFile, exists, create } from "@tauri-apps/plugin-fs";
-import { appDataDir } from "@tauri-apps/api/path";
+import { readTextFile, writeTextFile, exists } from "@tauri-apps/plugin-fs";
+import { appDataDir } from "@tauri-apps/api/path"; // must match backend path
 
 export interface RecentItem {
   path: string;
@@ -13,74 +15,78 @@ export interface RecentItem {
 
 const RECENT_FILE = "recent.json";
 
+/**
+ * Returns the path to the recent.json file in appDataDir.
+ */
 async function getRecentFilePath(): Promise<string> {
   const dir = await appDataDir();
   return `${dir}${RECENT_FILE}`;
 }
 
 /**
- * Read recent file list from disk.
+ * Read the recent files list.
+ * If something goes wrong, returns [] but never creates a file.
  */
 export async function loadRecentFiles(): Promise<RecentItem[]> {
-  const filePath = await getRecentFilePath();
-  const fileExists = await exists(filePath);
-
-  console.log("📄 loadRecentFiles() ->", filePath, "exists:", fileExists);
-
-  if (!fileExists) return [];
-
   try {
+    const filePath = await getRecentFilePath();
+    const fileExists = await exists(filePath);
+    if (!fileExists) {
+      console.warn("⚠️ recent.json not found:", filePath);
+      return [];
+    }
+
     const text = await readTextFile(filePath);
     const parsed = JSON.parse(text);
     if (Array.isArray(parsed)) {
-      return parsed.filter((item) => typeof item.path === "string");
+      return parsed.filter(
+        (item) =>
+          typeof item.path === "string" && typeof item.lastOpened === "string"
+      );
     }
-  } catch (e) {
-    console.warn("⚠️ Failed to load recent.json:", e);
+  } catch (err) {
+    console.error("❌ Failed to read recent.json:", err);
   }
   return [];
 }
 
 /**
- * Save recent file list to disk.
+ * Save the recent files list.
+ * Does not create any directory or file — assumes it exists.
  */
 export async function saveRecentFiles(list: RecentItem[]): Promise<void> {
-  const dir = await appDataDir();
-  const filePath = `${dir}${RECENT_FILE}`;
-
-  const hasDir = await exists(dir);
-  if (!hasDir) {
-    await create(dir);
-    console.log("📁 Created appDataDir:", dir);
-  }
-
-  console.log("💾 Writing recent.json ->", filePath, "items:", list.length);
-
   try {
+    const filePath = await getRecentFilePath();
+    const fileExists = await exists(filePath);
+    if (!fileExists) {
+      console.warn("⚠️ Cannot save recent.json because file is missing:", filePath);
+      return;
+    }
+
     await writeTextFile(filePath, JSON.stringify(list, null, 2));
-    console.log("✅ recent.json saved successfully");
+    console.log("✅ Updated recent.json:", filePath, "items:", list.length);
   } catch (err) {
     console.error("❌ Failed to write recent.json:", err);
   }
 }
 
 /**
- * Add or update an entry in recent.json.
+ * Add or update an entry.
  */
 export async function addRecentFile(path: string): Promise<void> {
-  console.log("🕓 addRecentFile called with:", path);
+  console.log("🕓 addRecentFile:", path);
 
   const recent = await loadRecentFiles();
   const now = new Date().toISOString();
 
   const filtered = recent.filter((r) => r.path !== path);
-  const updated = [{ path, lastOpened: now }, ...filtered].slice(0, 10); // keep 10 max
+  const updated = [{ path, lastOpened: now }, ...filtered].slice(0, 10);
 
   await saveRecentFiles(updated);
 }
 
 /**
- * Remove invalid paths (cleanup)
+ * Cleanup invalid paths (removes files that no longer exist).
  */
 export async function cleanupRecentFiles(): Promise<void> {
   const recent = await loadRecentFiles();
@@ -91,11 +97,12 @@ export async function cleanupRecentFiles(): Promise<void> {
       const ok = await exists(item.path);
       if (ok) valid.push(item);
     } catch {
-      // ignore invalid entries
+      // ignore
     }
   }
 
   if (valid.length !== recent.length) {
+    console.log("🧹 Cleaned up invalid recent entries");
     await saveRecentFiles(valid);
   }
 }

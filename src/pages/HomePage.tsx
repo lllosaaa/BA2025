@@ -1,7 +1,7 @@
 // src/pages/HomePage.tsx
 // -------------------------------------------------------------
 // Homepage screen with "New Project", "Open Project",
-// and a Recent Files list loaded from appDataDir/recent.json.
+// and a Recent Files list loaded from appDataDir/recent.json (via Rust).
 // -------------------------------------------------------------
 
 import { useEffect, useState } from "react";
@@ -12,7 +12,8 @@ import {
   RecentItem,
   saveRecentFiles,
 } from "../core/recent";
-import { readTextFile } from "@tauri-apps/plugin-fs";
+import { readTextFile, writeTextFile } from "@tauri-apps/plugin-fs";
+import { invoke } from "@tauri-apps/api/core";
 import { PlusCircle, FolderOpen, Clock, Trash2 } from "lucide-react";
 
 interface HomePageProps {
@@ -23,35 +24,54 @@ interface HomePageProps {
 export default function HomePage({ onNew, onOpen }: HomePageProps) {
   const [recent, setRecent] = useState<RecentItem[]>([]);
 
-  // Load recent files when page mounts
+  // ✅ Load recent.json from backend when the page mounts
   useEffect(() => {
     (async () => {
-      await cleanupRecentFiles();
-      const list = await loadRecentFiles();
-      setRecent(list);
+      try {
+        // Prefer the backend version if available
+        const json = await invoke<string>("read_recent_json");
+        const parsed: RecentItem[] = JSON.parse(json);
+        setRecent(parsed);
+        console.log("📂 Loaded recent.json from Rust:", parsed);
+      } catch (err) {
+        console.warn("⚠️ Backend recent.json unavailable, fallback to local recent.ts");
+        await cleanupRecentFiles();
+        const list = await loadRecentFiles();
+        setRecent(list);
+      }
     })();
   }, []);
 
-  // Open a new file via dialog
+  // ✅ Open a new file via dialog
   async function handleOpen() {
     const project = await openProject();
-    if (project) onOpen(project);
+    if (project) {
+      onOpen(project);
+      // refresh recent list after open
+      try {
+        const json = await invoke<string>("read_recent_json");
+        const parsed: RecentItem[] = JSON.parse(json);
+        setRecent(parsed);
+      } catch (err) {
+        console.error("⚠️ Failed to refresh recent.json:", err);
+      }
+    }
   }
 
-  // Open one of the recent files
+  // ✅ Open one of the recent files
   async function handleOpenRecent(item: RecentItem) {
     try {
       const content = await readTextFile(item.path);
       onOpen({ path: item.path, content });
+
+      // refresh "last opened" timestamp in backend
+      await invoke("append_recent_entry", { path: item.path });
+      const json = await invoke<string>("read_recent_json");
+      const parsed: RecentItem[] = JSON.parse(json);
+      setRecent(parsed);
     } catch {
       alert("❌ Unable to open this file. It may have been moved or deleted.");
     }
-  }
-
-  // Clear all recent files
-  async function handleClearRecent() {
-    await saveRecentFiles([]);
-    setRecent([]);
   }
 
   return (
@@ -73,9 +93,6 @@ export default function HomePage({ onNew, onOpen }: HomePageProps) {
             <h3>
               <Clock size={16} /> Recent Files
             </h3>
-            <button className="clear-btn" onClick={handleClearRecent}>
-              <Trash2 size={14} /> Clear
-            </button>
           </div>
 
           <ul className="recent-list">

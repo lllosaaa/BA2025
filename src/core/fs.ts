@@ -1,12 +1,12 @@
 // src/core/fs.ts
-// ---------------------------
+// -------------------------------------------------------------
 // File system utilities for opening and saving presentations.
-// Uses Tauri plugins: dialog + fs
-// ---------------------------
+// Adds recent file tracking via Rust command append_recent_entry.
+// -------------------------------------------------------------
 
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { readTextFile, writeTextFile } from "@tauri-apps/plugin-fs";
-import { addRecentFile } from "./recent"; // track recent files
+import { invoke } from "@tauri-apps/api/core";
 
 /**
  * Opens an existing presentation file from disk.
@@ -20,12 +20,12 @@ export async function openProject(): Promise<{ path: string; content: string } |
 
   const content = await readTextFile(selected);
 
-  // add to recent files list
+  // ✅ Update recent.json in Rust backend
   try {
-    await addRecentFile(selected);
-    console.log("🕓 Added to recent files:", selected);
+    await invoke("append_recent_entry", { path: selected });
+    console.log("🕓 Added to recent.json:", selected);
   } catch (e) {
-    console.warn("⚠️ Failed to update recent files:", e);
+    console.warn("⚠️ Failed to update recent.json:", e);
   }
 
   return { path: selected, content };
@@ -52,30 +52,19 @@ export async function saveProject(
       return null;
     }
 
-    // Support both string and object returns
-    if (typeof selected === "string") {
-      path = selected;
-    } else if (typeof selected === "object" && "path" in selected) {
-      path = (selected as any).path;
-    }
+    if (typeof selected === "string") path = selected;
   }
 
-  if (!path) {
-    console.warn("❌ No path available for saving");
-    return null;
-  }
+  if (!path) return null;
 
-  console.log("💾 Writing file:", path);
-  await writeTextFile(path, content).catch((err) => {
-    console.error("❌ Write failed:", err);
-  });
+  await writeTextFile(path, content);
 
-  //track in recent files
+  // ✅ Update recent.json
   try {
-    await addRecentFile(path);
-    console.log("🕓 Updated recent files with:", path);
+    await invoke("append_recent_entry", { path });
+    console.log("🕓 Updated recent.json with:", path);
   } catch (e) {
-    console.warn("⚠️ Failed to update recent files:", e);
+    console.warn("⚠️ Failed to update recent.json:", e);
   }
 
   return path;
