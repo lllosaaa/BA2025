@@ -6,15 +6,15 @@
 
 import { useEffect, useState } from "react";
 import { openProject } from "../core/fs";
-import {
-  loadRecentFiles,
-  cleanupRecentFiles,
-  RecentItem,
-  saveRecentFiles,
-} from "../core/recent";
-import { readTextFile, writeTextFile } from "@tauri-apps/plugin-fs";
+import { cleanupRecentFiles, loadRecentFiles } from "../core/recent";
+import { readTextFile } from "@tauri-apps/plugin-fs";
 import { invoke } from "@tauri-apps/api/core";
-import { PlusCircle, FolderOpen, Clock, Trash2 } from "lucide-react";
+import { PlusCircle, FolderOpen, Clock } from "lucide-react";
+
+interface RecentItem {
+  path: string;
+  lastOpened: string;
+}
 
 interface HomePageProps {
   onNew: () => void;
@@ -28,13 +28,21 @@ export default function HomePage({ onNew, onOpen }: HomePageProps) {
   useEffect(() => {
     (async () => {
       try {
-        // Prefer the backend version if available
         const json = await invoke<string>("read_recent_json");
-        const parsed: RecentItem[] = JSON.parse(json);
-        setRecent(parsed);
-        console.log("📂 Loaded recent.json from Rust:", parsed);
+        const parsed = JSON.parse(json);
+
+        // 🔧 Normalize field names to ensure compatibility
+        const normalized: RecentItem[] = parsed.map((item: any) => ({
+          path: item.path,
+          lastOpened: item.lastOpened ?? item.last_opened ?? "",
+        }));
+
+        setRecent(normalized);
+        console.log("📂 Loaded recent.json from Rust:", normalized);
       } catch (err) {
-        console.warn("⚠️ Backend recent.json unavailable, fallback to local recent.ts");
+        console.warn(
+          "⚠️ Backend recent.json unavailable, fallback to local recent.ts"
+        );
         await cleanupRecentFiles();
         const list = await loadRecentFiles();
         setRecent(list);
@@ -47,11 +55,14 @@ export default function HomePage({ onNew, onOpen }: HomePageProps) {
     const project = await openProject();
     if (project) {
       onOpen(project);
-      // refresh recent list after open
       try {
         const json = await invoke<string>("read_recent_json");
-        const parsed: RecentItem[] = JSON.parse(json);
-        setRecent(parsed);
+        const parsed = JSON.parse(json);
+        const normalized: RecentItem[] = parsed.map((item: any) => ({
+          path: item.path,
+          lastOpened: item.lastOpened ?? item.last_opened ?? "",
+        }));
+        setRecent(normalized);
       } catch (err) {
         console.error("⚠️ Failed to refresh recent.json:", err);
       }
@@ -66,13 +77,38 @@ export default function HomePage({ onNew, onOpen }: HomePageProps) {
 
       // refresh "last opened" timestamp in backend
       await invoke("append_recent_entry", { path: item.path });
+
       const json = await invoke<string>("read_recent_json");
-      const parsed: RecentItem[] = JSON.parse(json);
-      setRecent(parsed);
+      const parsed = JSON.parse(json);
+      const normalized: RecentItem[] = parsed.map((item: any) => ({
+        path: item.path,
+        lastOpened: item.lastOpened ?? item.last_opened ?? "",
+      }));
+      setRecent(normalized);
     } catch {
       alert("❌ Unable to open this file. It may have been moved or deleted.");
     }
   }
+
+  // Helper to format date safely
+  function formatDateSafe(dateStr: string): string {
+  try {
+    if (!dateStr) return "—";
+    const d = new Date(dateStr);
+    if (isNaN(d.getTime())) return "—";
+
+    const hours = d.getHours().toString().padStart(2, "0");
+    const minutes = d.getMinutes().toString().padStart(2, "0");
+    const day = d.getDate().toString().padStart(2, "0");
+    const month = (d.getMonth() + 1).toString().padStart(2, "0");
+    const year = d.getFullYear();
+
+    return `${hours}:${minutes}, ${day}.${month}.${year}`;
+  } catch {
+    return "—";
+  }
+}
+
 
   return (
     <div className="homepage">
@@ -102,13 +138,15 @@ export default function HomePage({ onNew, onOpen }: HomePageProps) {
                   className="recent-item"
                   onClick={() => handleOpenRecent(r)}
                 >
-                  <span className="recent-name">
-                    {r.path.split("/").pop()}
-                  </span>
+                  <div className="recent-row">
+                    <span className="recent-name">
+                      {r.path.split("/").pop()}
+                    </span>
                   <span className="recent-date">
-                    {new Date(r.lastOpened).toLocaleString()}
+                    {formatDateSafe(r.lastOpened)}
                   </span>
-                </button>
+                </div>
+              </button>
               </li>
             ))}
           </ul>

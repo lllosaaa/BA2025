@@ -2,14 +2,15 @@
 // -------------------------------------------------------------
 // Tauri v2 library entry point for Presenter
 // Ensures appDataDir and recent.json always exist on startup,
-// and provides commands to read / append recent file entries
-// keeping max 10 entries (oldest ones removed automatically).
+// and provides commands to read / append recent file entries.
+// Dates are now formatted in ISO 8601 with milliseconds (JS compatible).
 // -------------------------------------------------------------
 
 use tauri::Manager;
 use std::fs;
+
 use serde::{Deserialize, Serialize};
-use chrono::Utc;
+use chrono::{Utc, SecondsFormat};
 
 mod export_pdf;
 
@@ -77,8 +78,10 @@ fn append_recent_entry(app: tauri::AppHandle, path: String) -> Result<String, St
             // Remove duplicates
             list.retain(|item| item.path != path);
 
+            // ✅ Use JS-compatible date format (ISO 8601 with milliseconds)
+            let now = Utc::now().to_rfc3339_opts(SecondsFormat::Millis, true);
+
             // Add new item to top
-            let now = Utc::now().to_rfc3339();
             list.insert(
                 0,
                 RecentItem {
@@ -87,7 +90,7 @@ fn append_recent_entry(app: tauri::AppHandle, path: String) -> Result<String, St
                 },
             );
 
-            // 🔥 Keep only 5 most recent entries
+            // Keep only 5 most recent entries
             if list.len() > 5 {
                 list.truncate(5);
             }

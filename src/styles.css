@@ -407,3 +407,28 @@ body,
   font-size: 12px;
   color: #999;
 }
+
+.recent-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+}
+
+
+.recent-name {
+  font-weight: 500;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+
+.recent-date {
+  font-size: 13px;
+  opacity: 0.7;
+  text-align: right;
+  min-width: 110px;
+  flex-shrink: 0;
+}
