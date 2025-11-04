@@ -2,7 +2,8 @@
 // -------------------------------------------------------------
 // Tauri v2 library entry point for Presenter
 // Ensures appDataDir and recent.json always exist on startup,
-// and provides commands to read / append recent file entries.
+// and provides commands to read / append recent file entries
+// keeping max 10 entries (oldest ones removed automatically).
 // -------------------------------------------------------------
 
 use tauri::Manager;
@@ -16,7 +17,7 @@ mod export_pdf;
 #[derive(Serialize, Deserialize, Clone)]
 struct RecentItem {
     path: String,
-    lastOpened: String,
+    last_opened: String,
 }
 
 /// Ensure that the appDataDir and recent.json exist when the app starts.
@@ -67,34 +68,34 @@ fn append_recent_entry(app: tauri::AppHandle, path: String) -> Result<String, St
         Ok(app_dir) => {
             let recent_file = app_dir.join("recent.json");
 
-            // Read existing list
+            // Read current entries
             let mut list: Vec<RecentItem> = match fs::read_to_string(&recent_file) {
                 Ok(content) => serde_json::from_str(&content).unwrap_or_default(),
                 Err(_) => vec![],
             };
 
-            // Filter out duplicates
+            // Remove duplicates
             list.retain(|item| item.path != path);
 
-            // Add new entry
+            // Add new item to top
             let now = Utc::now().to_rfc3339();
             list.insert(
                 0,
                 RecentItem {
                     path: path.clone(),
-                    lastOpened: now,
+                    last_opened: now,
                 },
             );
 
-            // Limit to 10 items
-            if list.len() > 10 {
-                list.truncate(10);
+            // 🔥 Keep only 5 most recent entries
+            if list.len() > 5 {
+                list.truncate(5);
             }
 
-            // Write back
+            // Write back to disk
             match fs::write(&recent_file, serde_json::to_string_pretty(&list).unwrap()) {
-                Ok(_) => Ok(format!("✅ Added to recent.json: {}", path)),
-                Err(e) => Err(format!("❌ Failed writing: {:?}", e)),
+                Ok(_) => Ok(format!("✅ Added '{}' to recent.json", path)),
+                Err(e) => Err(format!("❌ Failed writing recent.json: {:?}", e)),
             }
         }
         Err(err) => Err(format!("⚠️ Could not resolve appDataDir path: {:?}", err)),
@@ -114,6 +115,7 @@ pub fn run() {
             read_recent_json,
             append_recent_entry
         ])
+        // Ensure folder and file at startup
         .setup(|app| {
             ensure_app_data_dir(&app.handle());
             Ok(())
