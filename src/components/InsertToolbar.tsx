@@ -1,16 +1,13 @@
 import {
   Plus,
   CornerDownRight,
-  AlignLeft,
   List,
   ListOrdered,
   Quote,
   Code2,
-  Minus,
   Image as ImageIcon,
   MessageSquare,
-  Type,
-  Hash,
+  Type
 } from "lucide-react";
 
 interface InsertToolbarProps {

@@ -80,7 +80,7 @@ export async function addRecentFile(path: string): Promise<void> {
   const now = new Date().toISOString();
 
   const filtered = recent.filter((r) => r.path !== path);
-  const updated = [{ path, lastOpened: now }, ...filtered].slice(0, 10);
+  const updated = [{ path, lastOpened: now }, ...filtered].slice(0,5);
 
   await saveRecentFiles(updated);
 }

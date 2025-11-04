@@ -8,7 +8,6 @@
 
 use tauri::Manager;
 use std::fs;
-
 use serde::{Deserialize, Serialize};
 use chrono::{Utc, SecondsFormat};
 
@@ -78,7 +77,7 @@ fn append_recent_entry(app: tauri::AppHandle, path: String) -> Result<String, St
             // Remove duplicates
             list.retain(|item| item.path != path);
 
-            // ✅ Use JS-compatible date format (ISO 8601 with milliseconds)
+            // Use JS-compatible date format (ISO 8601 with milliseconds)
             let now = Utc::now().to_rfc3339_opts(SecondsFormat::Millis, true);
 
             // Add new item to top
