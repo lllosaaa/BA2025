@@ -2,6 +2,7 @@ import { useState, useCallback, useRef, useMemo, useEffect } from "react";
 import PreviewThumbnails, { PreviewThumbnailsRef } from "../components/PreviewThumbnails";
 import Preview from "../components/Preview";
 import { buildExportHtml } from "../core/exportHtml";
+import { saveProject } from "../core/fs";
 import "../styles.css";
 import { invoke } from "@tauri-apps/api/core";
 import MonacoEditor, { MonacoEditorRef } from "../components/MonacoEditor";
@@ -25,6 +26,7 @@ interface EditorPageProps {
 
 export default function EditorPage({ initialContent, filePath, onBack }: EditorPageProps) {
   const [code, setCode] = useState<string>(initialContent);
+  const [currentPath, setCurrentPath] = useState<string | undefined>(filePath);
   const [tab, setTab] = useState<"edit+thumbs" | "editor" | "preview">("edit+thumbs");
   const [leftWidth, setLeftWidth] = useState<number>(60);
   const [forceReloadKey, setForceReloadKey] = useState<number>(0);
@@ -38,6 +40,7 @@ export default function EditorPage({ initialContent, filePath, onBack }: EditorP
   const debouncedCode = useDebouncedValue(code, 300);
   const htmlExport = useMemo(() => buildExportHtml(debouncedCode, "Presentation"), [debouncedCode]);
 
+  // --- EXPORT HTML
   const exportHtml = useCallback(() => {
     const blob = new Blob([htmlExport], { type: "text/html" });
     const url = URL.createObjectURL(blob);
@@ -48,6 +51,7 @@ export default function EditorPage({ initialContent, filePath, onBack }: EditorP
     URL.revokeObjectURL(url);
   }, [htmlExport]);
 
+  // --- EXPORT PDF (tauri command)
   const exportPdf = useCallback(async () => {
     try {
       setIsExporting(true);
@@ -62,6 +66,23 @@ export default function EditorPage({ initialContent, filePath, onBack }: EditorP
       setIsExporting(false);
     }
   }, [htmlExport]);
+
+  // --- SAVE and SAVE AS
+  const handleSave = useCallback(async () => {
+    const path = await saveProject(code, currentPath);
+    if (path) {
+      setCurrentPath(path);
+      alert(`✅ Saved successfully:\n${path}`);
+    }
+  }, [code, currentPath]);
+
+  const handleSaveAs = useCallback(async () => {
+    const path = await saveProject(code, undefined);
+    if (path) {
+      setCurrentPath(path);
+      alert(`✅ Saved as new file:\n${path}`);
+    }
+  }, [code]);
 
   // --- drag resize logic
   const startDrag = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
@@ -99,16 +120,24 @@ export default function EditorPage({ initialContent, filePath, onBack }: EditorP
       <div className="topbar">
         <div className="left">
           <button onClick={onBack}>← Home</button> &nbsp;
-          <strong>{filePath ? filePath.split("/").pop() : "Untitled"}</strong>
+          <strong>{currentPath ? currentPath.split("/").pop() : "Untitled"}</strong>
         </div>
         <div className="center">
-          <button className={tab === "edit+thumbs" ? "active" : ""} onClick={() => setTab("edit+thumbs")}>Editor + Thumbnails</button>
-          <button className={tab === "editor" ? "active" : ""} onClick={() => setTab("editor")}>Editor</button>
-          <button className={tab === "preview" ? "active" : ""} onClick={() => setTab("preview")}>Preview</button>
+          <button className={tab === "edit+thumbs" ? "active" : ""} onClick={() => setTab("edit+thumbs")}>
+            Editor + Thumbnails
+          </button>
+          <button className={tab === "editor" ? "active" : ""} onClick={() => setTab("editor")}>
+            Editor
+          </button>
+          <button className={tab === "preview" ? "active" : ""} onClick={() => setTab("preview")}>
+            Preview
+          </button>
         </div>
         <div className="right">
           {tab !== "preview" && (
             <>
+              <button onClick={handleSave}>💾 Save</button>
+              <button onClick={handleSaveAs}>📝 Save As…</button>
               <button onClick={exportHtml}>⬇️ Export HTML</button>
               <button onClick={exportPdf} disabled={isExporting}>
                 {isExporting ? "🖨️ Exporting…" : "🖨️ Export PDF"}
@@ -118,7 +147,6 @@ export default function EditorPage({ initialContent, filePath, onBack }: EditorP
         </div>
       </div>
 
-      {/* --- Horizontal layout for editor + thumbnails --- */}
       {tab === "edit+thumbs" && (
         <div
           className="split-container"
@@ -135,7 +163,6 @@ export default function EditorPage({ initialContent, filePath, onBack }: EditorP
           onPointerCancel={endDrag}
           onPointerLeave={endDrag}
         >
-          {/* Editor section (left) */}
           <section
             className="pane editor-pane"
             style={{
@@ -146,7 +173,6 @@ export default function EditorPage({ initialContent, filePath, onBack }: EditorP
               overflow: "hidden",
             }}
           >
-            {/* Toolbar */}
             <div
               style={{
                 display: "flex",
@@ -163,14 +189,11 @@ export default function EditorPage({ initialContent, filePath, onBack }: EditorP
             >
               <InsertToolbar onInsert={(snippet) => editorRef.current?.insertSnippet(snippet)} />
             </div>
-
-            {/* Monaco Editor */}
             <div style={{ flex: 1, height: "100%" }}>
               <MonacoEditor ref={editorRef} value={code} onChange={setCode} language="markdown" />
             </div>
           </section>
 
-          {/* Resizer */}
           <div
             className={`resizer ${isDragging ? "active" : ""}`}
             onPointerDown={startDrag}
@@ -181,7 +204,6 @@ export default function EditorPage({ initialContent, filePath, onBack }: EditorP
             }}
           />
 
-          {/* Thumbnails section (right) */}
           <section
             className="pane thumbnails-pane"
             style={{
@@ -202,7 +224,6 @@ export default function EditorPage({ initialContent, filePath, onBack }: EditorP
         </div>
       )}
 
-            {/* --- Fullscreen editor mode --- */}
       {tab === "editor" && (
         <section
           className="pane editor-pane fullscreen"
@@ -215,7 +236,6 @@ export default function EditorPage({ initialContent, filePath, onBack }: EditorP
             overflow: "hidden",
           }}
         >
-          {/* Toolbar laterale */}
           <div
             style={{
               display: "flex",
@@ -232,19 +252,11 @@ export default function EditorPage({ initialContent, filePath, onBack }: EditorP
           >
             <InsertToolbar onInsert={(snippet) => editorRef.current?.insertSnippet(snippet)} />
           </div>
-
-          {/* Editor Monaco fullscreen */}
           <div style={{ flex: 1, height: "100%", overflow: "hidden" }}>
-            <MonacoEditor
-              ref={editorRef}
-              value={code}
-              onChange={setCode}
-              language="markdown"
-            />
+            <MonacoEditor ref={editorRef} value={code} onChange={setCode} language="markdown" />
           </div>
         </section>
       )}
-
 
       {tab === "preview" && (
         <section className="pane preview-pane fullscreen">
