@@ -2,7 +2,7 @@
 // ----------------------------------------------------
 // Builds preview HTML for thumbnail iframes.
 // Includes Reveal.js via CDN and supports dynamic theme selection.
-// Frontmatter is applied when provided.
+// Removes decorative pseudo-elements that pollute thumbnails and DeckTape output.
 // ----------------------------------------------------
 
 import { parseFrontmatter } from "./frontmatter";
@@ -31,6 +31,14 @@ export function buildPreviewHtmlForSlide(
       html, body { margin:0; padding:0; background:#111; }
       .reveal { width:100%; height:100%; }
       .reveal .slides { aspect-ratio: 16 / 9; }
+
+      /* Remove decorative quotation marks from themes */
+      .reveal blockquote::before,
+      .reveal blockquote::after,
+      .reveal .slides::before,
+      .reveal .slides::after {
+        content: none !important;
+      }
     </style>
   </head>
 

@@ -1,7 +1,8 @@
 // src/components/PreviewThumbnail.tsx
 // ----------------------------------------------------
 // Thumbnail iframe for a single slide.
-// Reloads on theme or forced update.
+// Reloads when the theme or template changes.
+// The actual slide HTML is already cleaned by PreviewThumbnails.
 // ----------------------------------------------------
 
 import { useEffect, useRef, useState } from "react";
@@ -16,16 +17,21 @@ export default function PreviewThumbnail(props: {
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const [srcDoc, setSrcDoc] = useState(props.previewDocHtml);
 
+  // Update slide content inside the iframe
   useEffect(() => {
     const win = iframeRef.current?.contentWindow;
     if (win) {
-      win.postMessage({ name: "moonslide:update", newSlides: props.slideHtml }, "*");
+      win.postMessage(
+        { name: "moonslide:update", newSlides: props.slideHtml },
+        "*"
+      );
     }
   }, [props.slideHtml]);
 
+  // Full reload when theme or forced update changes
   useEffect(() => {
     setSrcDoc(props.previewDocHtml);
-  }, [props.lastFullUpdate, props.theme]);
+  }, [props.lastFullUpdate, props.theme, props.previewDocHtml]);
 
   const className =
     "w-full aspect-[16/9] pointer-events-none min-w-0 rounded-lg " +

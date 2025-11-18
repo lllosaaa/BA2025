@@ -1,8 +1,6 @@
 // src/core/exportHtml.ts
 // ----------------------------------------------------
 // Builds and exports a standalone HTML presentation using Reveal.js.
-// Prompts the user to choose the save location and file name.
-// Supports dynamic theme selection for export and frontmatter overrides.
 // ----------------------------------------------------
 
 import { toSlidesHtml } from "./markdown";
@@ -15,12 +13,13 @@ import { parseFrontmatter } from "./frontmatter";
  * Frontmatter (title/theme) overrides the function parameters when present.
  */
 export function buildExportHtml(markdown: string, title: string, theme: string): string {
-  const fm = parseFrontmatter(markdown).data || {};
+  const parsed = parseFrontmatter(markdown);
+  const fm = parsed.data || {};
 
   const finalTitle = fm.title ?? title;
   const finalTheme = fm.theme ?? theme;
 
-  const slidesHtml = toSlidesHtml(parseFrontmatter(markdown).content);
+  const slidesHtml = toSlidesHtml(parsed.content);
 
   return `<!doctype html>
 <html>
@@ -29,6 +28,8 @@ export function buildExportHtml(markdown: string, title: string, theme: string):
   <meta name="viewport" content="width=device-width,initial-scale=1.0">
   <title>${finalTitle}</title>
 
+  <!-- Correct Reveal.js stylesheet order -->
+  <link rel="stylesheet" href="https://unpkg.com/reveal.js/dist/reset.css">
   <link rel="stylesheet" href="https://unpkg.com/reveal.js/dist/reveal.css">
   <link rel="stylesheet" href="https://unpkg.com/reveal.js/dist/theme/${finalTheme}.css" id="theme">
 
@@ -45,12 +46,19 @@ export function buildExportHtml(markdown: string, title: string, theme: string):
       width: 100%;
       height: 100%;
     }
+
+    /* Fix PDF quotes bug without breaking Reveal.js */
+    .reveal blockquote::before,
+    .reveal blockquote::after {
+      content: none !important;
+    }
   </style>
 </head>
+
 <body>
   <div class="reveal">
     <div class="slides">
-      ${slidesHtml}
+      ${slidesHtml.join("\n")}
     </div>
   </div>
 
@@ -64,6 +72,19 @@ export function buildExportHtml(markdown: string, title: string, theme: string):
       controls: true,
       progress: true
     });
+
+    // Ensures all slides are rendered correctly
+    document.addEventListener("DOMContentLoaded", () => {
+      requestAnimationFrame(() => {
+        try {
+          Reveal.sync();
+          Reveal.layout();
+          Reveal.slide(0);
+        } catch (e) {
+          console.error("Reveal sync error:", e);
+        }
+      });
+    });
   </script>
 </body>
 </html>`;
@@ -71,7 +92,6 @@ export function buildExportHtml(markdown: string, title: string, theme: string):
 
 /**
  * Export the presentation to a standalone HTML file.
- * Opens a save dialog to let the user choose the location and filename.
  */
 export async function exportHtml(markdown: string, title: string, theme: string) {
   try {
@@ -100,6 +120,7 @@ export async function exportHtml(markdown: string, title: string, theme: string)
 
     console.log(`HTML exported to: ${filePath}`);
 
+    // Open the exported file
     await open(filePath);
   } catch (err) {
     console.error("Error exporting HTML:", err);

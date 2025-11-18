@@ -1,7 +1,7 @@
 // src/components/PreviewThumbnails.tsx
 // ----------------------------------------------------
 // Thumbnail list rendering each slide with its own iframe.
-// Loads frontmatter to determine the theme.
+// Frontmatter is stripped before generating slide HTML.
 // ----------------------------------------------------
 
 import { forwardRef, useImperativeHandle, useMemo, useRef, useState } from "react";
@@ -19,10 +19,10 @@ export default forwardRef<
   const containerRef = useRef<HTMLDivElement>(null);
   const [selected, setSelected] = useState(0);
 
-  const fm = useMemo(() => parseFrontmatter(props.code).data || {}, [props.code]);
-  const effectiveTheme = fm.theme ?? props.theme;
+  // NEW: remove frontmatter before split
+  const clean = useMemo(() => parseFrontmatter(props.code).content, [props.code]);
 
-  const slidesHtml = useMemo(() => toSlidesHtml(props.code), [props.code]);
+  const slidesHtml = useMemo(() => toSlidesHtml(clean), [clean]);
 
   useImperativeHandle(ref, () => ({
     scrollToSlide(i: number) {
@@ -36,7 +36,7 @@ export default forwardRef<
       {slidesHtml.map((slideHtml, idx) => {
         const previewDocHtml = buildPreviewHtmlForSlide(slideHtml, {
           title: props.title,
-          theme: effectiveTheme,
+          theme: props.theme,
         });
 
         const active = idx === selected;
@@ -59,7 +59,7 @@ export default forwardRef<
                 previewDocHtml={previewDocHtml}
                 lastFullUpdate={props.forceReloadKey}
                 selected={active}
-                theme={effectiveTheme}
+                theme={props.theme}
               />
             </div>
           </button>
