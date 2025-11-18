@@ -2,6 +2,7 @@
 // ----------------------------------------------------
 // Live Reveal.js preview component.
 // Applies frontmatter settings before rendering slides.
+// Adds inline base64 support for local images.
 // ----------------------------------------------------
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
@@ -11,6 +12,48 @@ import { markdownToHtml } from "../core/markdownPipeline";
 import { mdxSectionToHtml } from "../core/mdxRuntime";
 import { MDXProvider } from "@mdx-js/react";
 import { parseFrontmatter } from "../core/frontmatter";
+
+import { readFile } from "@tauri-apps/plugin-fs";
+import { extname } from "@tauri-apps/api/path";
+
+// ----------------------------------------------
+// Convert <img src="images/foo.png"> to base64
+// ----------------------------------------------
+async function inlineImages(html: string, projectDir: string): Promise<string> {
+  const imgRegex = /<img[^>]+src="([^"]+)"/g;
+  let output = html;
+
+  for (const match of html.matchAll(imgRegex)) {
+    const path = match[1];
+
+    if (path.startsWith("http")) continue;
+
+    const fullPath = `${projectDir}/${path}`;
+    try {
+      const bytes = await readFile(fullPath);
+
+      let binary = "";
+      bytes.forEach((b) => (binary += String.fromCharCode(b)));
+      const base64 = btoa(binary);
+
+      const ext = (await extname(path)).toLowerCase();
+      const mime =
+        ext === ".jpg" || ext === ".jpeg"
+          ? "image/jpeg"
+          : ext === ".gif"
+          ? "image/gif"
+          : ext === ".webp"
+          ? "image/webp"
+          : "image/png";
+
+      output = output.replace(path, `data:${mime};base64,${base64}`);
+    } catch (err) {
+      console.error("Inline image failed:", fullPath, err);
+    }
+  }
+
+  return output;
+}
 
 const MDXComponents = {
   MyBox: (p: React.PropsWithChildren) => (
@@ -48,13 +91,14 @@ export default function Preview({
   const deckRef = useRef<Reveal.Api | null>(null);
   const [slidesHtml, setSlidesHtml] = useState<string>("");
 
-  // Extract frontmatter and determine effective theme
   const fm = useMemo(() => parseFrontmatter(code).data || {}, [code]);
   const effectiveTheme = fm.theme ?? theme;
 
   const isMDX = useMemo(() => looksLikeMdx(code), [code]);
 
-  // Convert Markdown/MDX into HTML sections
+  // ----------------------------------------------------
+  // Convert Markdown/MDX into HTML + inline images
+  // ----------------------------------------------------
   useEffect(() => {
     let cancelled = false;
 
@@ -63,6 +107,8 @@ export default function Preview({
         setSlidesHtml("");
         return;
       }
+
+      const projectDir = (window as any).__TAURI_PROJECT_DIR__;
 
       const content = parseFrontmatter(code).content;
       const sections = splitSlides(content);
@@ -78,19 +124,18 @@ export default function Preview({
           const renderedParts = await Promise.all(
             sections.map((p) => markdownToHtml(p))
           );
-          html = renderedParts.map((p) => `<section>${p.html}</section>`).join("\n");
+          html = renderedParts
+            .map((p) => `<section>${p.html}</section>`)
+            .join("\n");
         }
+
+        if (projectDir) {
+          html = await inlineImages(html, projectDir);
+        }
+
         if (!cancelled) setSlidesHtml(html);
       } catch (e) {
-        const contentFallback = parseFrontmatter(code).content;
-        const renderedParts = await Promise.all(
-          splitSlides(contentFallback).map((p) => markdownToHtml(p))
-        );
-        if (!cancelled) {
-          setSlidesHtml(
-            renderedParts.map((p) => `<section>${p.html}</section>`).join("\n")
-          );
-        }
+        console.error(e);
       }
     }
 
@@ -100,16 +145,18 @@ export default function Preview({
     };
   }, [code, isMDX]);
 
-  // Initialize Reveal.js and apply theme
+  // ----------------------------------------------------
+  // Render Reveal.js deck
+  // ----------------------------------------------------
   useEffect(() => {
     if (!hostRef.current) return;
 
     if (!slidesHtml.trim()) {
       hostRef.current.innerHTML = `
         <div class="reveal"><div class="slides">
-          <section><p style="color:#888;text-align:center;margin-top:2em">
+        <section><p style="color:#888;text-align:center;margin-top:2em">
             Write some content to see the preview…
-          </p></section>
+        </p></section>
         </div></div>`;
       return;
     }
@@ -129,11 +176,7 @@ export default function Preview({
         <div class="slides">${slidesHtml}</div>
       </div>`;
 
-    const revealRoot = hostRef.current.querySelector(".reveal");
-    if (!revealRoot) return;
-
-    if (mode === "split") revealRoot.classList.add("embedded");
-    else revealRoot.classList.remove("embedded");
+    const root = hostRef.current.querySelector(".reveal");
 
     const revealOptions =
       mode === "split"
@@ -143,13 +186,6 @@ export default function Preview({
             controls: false,
             progress: false,
             slideNumber: false,
-            transition: "none" as const,
-            viewDistance: 1,
-            keyboard: false,
-            overview: false,
-            touch: false,
-            fragments: false,
-            autoAnimate: false,
           }
         : {
             embedded: false,
@@ -161,32 +197,13 @@ export default function Preview({
 
     if (deckRef.current) {
       try {
-        // @ts-ignore
         deckRef.current.destroy();
       } catch {}
     }
 
-    // @ts-ignore
-    deckRef.current = new Reveal(revealRoot);
+    deckRef.current = new Reveal(root as any);
     deckRef.current.initialize(revealOptions);
   }, [slidesHtml, mode, effectiveTheme]);
-
-  // Dynamic scaling
-  useEffect(() => {
-    const pane = hostRef.current?.closest(".preview-pane") as HTMLElement;
-    if (!pane) return;
-
-    const updateScale = () => {
-      const baseWidth = 1000;
-      const available = pane.clientWidth;
-      const scale = Math.min(available / baseWidth, 0.6);
-      pane.style.setProperty("--scale", scale.toString());
-    };
-
-    updateScale();
-    window.addEventListener("resize", updateScale);
-    return () => window.removeEventListener("resize", updateScale);
-  }, []);
 
   return (
     <MDXProvider components={MDXComponents}>

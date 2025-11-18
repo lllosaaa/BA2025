@@ -4,7 +4,13 @@
 // Frontmatter is stripped before generating slide HTML.
 // ----------------------------------------------------
 
-import { forwardRef, useImperativeHandle, useMemo, useRef, useState } from "react";
+import {
+  forwardRef,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import PreviewThumbnail from "./PreviewThumbnail";
 import { buildPreviewHtmlForSlide } from "../core/previewHtml";
 import { toSlidesHtml } from "../core/markdown";
@@ -19,8 +25,11 @@ export default forwardRef<
   const containerRef = useRef<HTMLDivElement>(null);
   const [selected, setSelected] = useState(0);
 
-  // NEW: remove frontmatter before split
-  const clean = useMemo(() => parseFrontmatter(props.code).content, [props.code]);
+  // remove frontmatter before split
+  const clean = useMemo(
+    () => parseFrontmatter(props.code).content,
+    [props.code]
+  );
 
   const slidesHtml = useMemo(() => toSlidesHtml(clean), [clean]);
 
@@ -48,11 +57,14 @@ export default forwardRef<
             className={`thumb-item ${active ? "active" : ""}`}
             onClick={() => {
               setSelected(idx);
-              const el = containerRef.current?.querySelector(`[data-slide="${idx}"]`);
+              const el = containerRef.current?.querySelector(
+                `[data-slide="${idx}"]`
+              );
               el?.scrollIntoView({ block: "nearest", behavior: "smooth" });
             }}
           >
             <span className="slide-number">{idx + 1}</span>
+
             <div className="thumb-frame">
               <PreviewThumbnail
                 slideHtml={slideHtml}

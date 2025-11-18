@@ -327,9 +327,12 @@ export default function EditorPage({ initialContent, projectInfo, onBack }: Edit
                 zIndex: 10,
               }}
             >
-              <InsertToolbar
-                onInsert={(snippet) => editorRef.current?.insertSnippet(snippet)}
-              />
+              {/* inside EDITOR layout (appears twice in your file) */}
+             <InsertToolbar
+            projectInfo={projectInfo}
+            onInsert={(snippet) => editorRef.current?.insertSnippet(snippet)}
+          />
+
             </div>
 
             <div style={{ flex: 1, height: "100%" }}>
@@ -400,9 +403,13 @@ export default function EditorPage({ initialContent, projectInfo, onBack }: Edit
               zIndex: 10,
             }}
           >
+            {/* inside EDITOR layout (appears twice in your file) */}
             <InsertToolbar
-              onInsert={(snippet) => editorRef.current?.insertSnippet(snippet)}
-            />
+            projectInfo={projectInfo}
+            onInsert={(snippet) => editorRef.current?.insertSnippet(snippet)}
+          />
+
+
           </div>
 
           <div style={{ flex: 1, height: "100%", overflow: "hidden" }}>
@@ -420,10 +427,11 @@ export default function EditorPage({ initialContent, projectInfo, onBack }: Edit
       {tab === "preview" && (
         <section className="pane preview-pane fullscreen">
           <Preview
-            code={debouncedCode}
-            mode="preview"
-            theme={theme}
-          />
+          code={debouncedCode}
+          mode="preview"
+          theme={theme}
+        />
+
         </section>
       )}
     </div>

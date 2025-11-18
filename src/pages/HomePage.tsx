@@ -1,7 +1,7 @@
 // src/pages/HomePage.tsx
 // -------------------------------------------------------------
 // Homepage with:
-//  - New Project  (choose base folder + project name dialog)
+//  - New Project
 //  - Open Project
 //  - Recent Projects
 // -------------------------------------------------------------
@@ -15,11 +15,13 @@ import {
   openExistingProject,
 } from "../core/fsProjects";
 
-import { cleanupRecentFiles, loadRecentFiles } from "../core/recent";
+import {
+  cleanupRecentFiles,
+  loadRecentFiles,
+} from "../core/recent";
 
 import { exists } from "@tauri-apps/plugin-fs";
 import { open } from "@tauri-apps/plugin-dialog";
-import { invoke } from "@tauri-apps/api/core";
 
 import { PlusCircle, FolderOpen, Clock } from "lucide-react";
 import ProjectNameDialog from "../components/ProjectNameDialog";
@@ -36,34 +38,19 @@ interface HomePageProps {
 
 export default function HomePage({ onNew, onOpen }: HomePageProps) {
   const [recent, setRecent] = useState<RecentItem[]>([]);
-
-  // Popup state
   const [showDialog, setShowDialog] = useState(false);
   const [pendingBaseDir, setPendingBaseDir] = useState<string | null>(null);
 
-  // Load recent projects from backend or local fallback
+  // Load recent list on startup
   useEffect(() => {
     (async () => {
-      try {
-        const json = await invoke<string>("read_recent_json");
-        const parsed = JSON.parse(json);
-
-        const normalized: RecentItem[] = parsed.map((item: any) => ({
-          path: item.path,
-          lastOpened: item.lastOpened ?? item.last_opened ?? "",
-        }));
-
-        setRecent(normalized);
-      } catch (err) {
-        console.warn("Backend recent.json unavailable, using local fallback.");
-        await cleanupRecentFiles();
-        const list = await loadRecentFiles();
-        setRecent(list);
-      }
+      await cleanupRecentFiles();
+      const list = await loadRecentFiles();
+      setRecent(list);
     })();
   }, []);
 
-  // --- CREATE NEW PROJECT (STEP 1: choose base dir) ---
+  // STEP 1: choose base folder
   async function handleNewProject() {
     const baseDir = await selectBaseFolder();
     if (!baseDir) return;
@@ -72,7 +59,7 @@ export default function HomePage({ onNew, onOpen }: HomePageProps) {
     setShowDialog(true);
   }
 
-  // --- CREATE NEW PROJECT (STEP 2: enter project name) ---
+  // STEP 2: choose project name
   async function handleCreateProject(name: string) {
     setShowDialog(false);
 
@@ -82,54 +69,34 @@ export default function HomePage({ onNew, onOpen }: HomePageProps) {
     if (proj) {
       onNew(proj);
 
-      // Refresh recent list
-      try {
-        const json = await invoke<string>("read_recent_json");
-        const parsed = JSON.parse(json);
-
-        const normalized: RecentItem[] = parsed.map((item: any) => ({
-          path: item.path,
-          lastOpened: item.lastOpened ?? item.last_opened ?? "",
-        }));
-
-        setRecent(normalized);
-      } catch {}
+      const updated = await loadRecentFiles();
+      setRecent(updated);
     }
 
     setPendingBaseDir(null);
   }
 
-  // --- OPEN EXISTING PROJECT ---
+  // Open existing project
   async function handleOpen() {
     const proj = await openExistingProject();
     if (proj) {
       onOpen(proj);
-
-      // Refresh recent list
-      try {
-        const json = await invoke<string>("read_recent_json");
-        const parsed = JSON.parse(json);
-
-        const normalized: RecentItem[] = parsed.map((item: any) => ({
-          path: item.path,
-          lastOpened: item.lastOpened ?? item.last_opened ?? "",
-        }));
-
-        setRecent(normalized);
-      } catch {}
+      const updated = await loadRecentFiles();
+      setRecent(updated);
     }
   }
 
-  // --- OPEN FROM RECENT ---
+  // Open from recent list
   async function handleOpenRecent(item: RecentItem) {
     try {
-      const slidesExists = await exists(item.path + "/slides.md");
-      if (!slidesExists) {
-        alert("This project no longer exists at the saved location.");
+      const slidesPath = `${item.path}/slides.md`;
+
+      if (!(await exists(slidesPath))) {
+        alert("This project no longer exists.");
         return;
       }
 
-      // macOS sandbox: renew access
+      // macOS sandbox re-auth
       const selected = await open({
         directory: true,
         multiple: false,
@@ -145,39 +112,27 @@ export default function HomePage({ onNew, onOpen }: HomePageProps) {
       const proj = await openExistingProject();
       if (proj) onOpen(proj);
 
-      // Renew timestamp in backend
-      await invoke("append_recent_entry", { path: item.path });
-
-      // Reload recent list
-      const json = await invoke<string>("read_recent_json");
-      const parsed = JSON.parse(json);
-
-      const normalized: RecentItem[] = parsed.map((item: any) => ({
-        path: item.path,
-        lastOpened: item.lastOpened ?? item.last_opened ?? "",
-      }));
-
-      setRecent(normalized);
+      const updated = await loadRecentFiles();
+      setRecent(updated);
     } catch (err) {
       console.error("Error opening recent project:", err);
       alert("Unable to open this project. It may have been moved or deleted.");
     }
   }
 
-  // Format date
+  // Date formatting
   function formatDateSafe(dateStr: string): string {
     try {
       if (!dateStr) return "—";
+
       const d = new Date(dateStr);
       if (isNaN(d.getTime())) return "—";
 
-      const hours = d.getHours().toString().padStart(2, "0");
-      const minutes = d.getMinutes().toString().padStart(2, "0");
-      const day = d.getDate().toString().padStart(2, "0");
-      const month = (d.getMonth() + 1).toString().padStart(2, "0");
-      const year = d.getFullYear();
+      const pad = (n: number) => n.toString().padStart(2, "0");
 
-      return `${hours}:${minutes}, ${day}.${month}.${year}`;
+      return `${pad(d.getHours())}:${pad(d.getMinutes())}, ${pad(
+        d.getDate()
+      )}.${pad(d.getMonth() + 1)}.${d.getFullYear()}`;
     } catch {
       return "—";
     }
@@ -197,7 +152,6 @@ export default function HomePage({ onNew, onOpen }: HomePageProps) {
         </button>
       </div>
 
-      {/* --- PROJECT NAME POPUP --- */}
       <ProjectNameDialog
         visible={showDialog}
         defaultName="New Presentation"
@@ -230,7 +184,7 @@ export default function HomePage({ onNew, onOpen }: HomePageProps) {
 
       {recent.length === 0 && (
         <p style={{ marginTop: 40, opacity: 0.6 }}>
-          No recent projects yet. Create or open a project to see it here.
+          No recent projects yet. Create or open a project.
         </p>
       )}
     </div>
