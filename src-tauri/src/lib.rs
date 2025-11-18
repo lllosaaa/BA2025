@@ -12,6 +12,7 @@ use serde::{Deserialize, Serialize};
 use chrono::{Utc, SecondsFormat};
 
 mod export_pdf;
+mod create_project; // ← NEW
 
 /// Model for a recent file entry
 #[derive(Serialize, Deserialize, Clone)]
@@ -77,10 +78,10 @@ fn append_recent_entry(app: tauri::AppHandle, path: String) -> Result<String, St
             // Remove duplicates
             list.retain(|item| item.path != path);
 
-            // Use JS-compatible date format (ISO 8601 with milliseconds)
+            // ISO8601 with milliseconds
             let now = Utc::now().to_rfc3339_opts(SecondsFormat::Millis, true);
 
-            // Add new item to top
+            // Add new entry
             list.insert(
                 0,
                 RecentItem {
@@ -89,12 +90,12 @@ fn append_recent_entry(app: tauri::AppHandle, path: String) -> Result<String, St
                 },
             );
 
-            // Keep only 5 most recent entries
+            // Keep only last 5
             if list.len() > 5 {
                 list.truncate(5);
             }
 
-            // Write back to disk
+            // Write back
             match fs::write(&recent_file, serde_json::to_string_pretty(&list).unwrap()) {
                 Ok(_) => Ok(format!("✅ Added '{}' to recent.json", path)),
                 Err(e) => Err(format!("❌ Failed writing recent.json: {:?}", e)),
@@ -115,7 +116,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             export_pdf::export_pdf,
             read_recent_json,
-            append_recent_entry
+            append_recent_entry,
+            create_project::create_project,   // ← NEW COMMAND
         ])
         // Ensure folder and file at startup
         .setup(|app| {

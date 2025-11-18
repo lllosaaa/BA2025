@@ -1,43 +1,44 @@
 // src/App.tsx
 // ----------------------------------------------------
-// Entry point of the Presenter app
-// Invokes the Rust command to write dynamic JSON content
-// inside ~/Library/Application Support/com.ba-hs25/recent.json
+// Main entry of the Presenter app.
+// Now uses the Project Model correctly:
+// Each project is a folder containing:
+//   slides.md
+//   assets/
+//   metadata.json
 // ----------------------------------------------------
 
 import { useEffect, useState } from "react";
 import HomePage from "./pages/HomePage";
 import EditorPage from "./pages/EditorPage";
-import { invoke } from "@tauri-apps/api/core";
 
-// 🔥 NEW: import default frontmatter generator
-import { generateNewPresentation } from "./core/newPresentation";
+import type { OpenedProject } from "./core/types";
+import { invoke } from "@tauri-apps/api/core";
 
 export default function App() {
   const [route, setRoute] = useState<"home" | "editor">("home");
-  const [project, setProject] = useState<{ path?: string; content: string }>({
-    content: "",
-  });
+
+  // OpenedProject = { info: ProjectInfo, content: string }
+  const [project, setProject] = useState<OpenedProject | null>(null);
+
   const [initialized, setInitialized] = useState(false);
 
-  // ✅ On startup: invoke Rust command to write JSON data in recent.json
+  // Initialize backend recent.json on startup
   useEffect(() => {
     (async () => {
       try {
         const payload = JSON.stringify([
           {
-            path: "/Users/mattia/Desktop/presentazione_test.md",
-            lastOpened: new Date().toISOString(),
-          },
+            path: "/Users/mattia/Desktop/example_project",
+            lastOpened: new Date().toISOString()
+          }
         ]);
 
-        console.log("🚀 Invoking Rust command: write_recent_json");
-        const result = await invoke<string>("write_recent_json", {
-          content: payload,
-        });
-        console.log("🧩 Rust response:", result);
+        console.log("Invoking Rust: write_recent_json");
+        const res = await invoke<string>("write_recent_json", { content: payload });
+        console.log("Rust response:", res);
       } catch (err) {
-        console.error("❌ Failed to invoke write_recent_json:", err);
+        console.warn("Unable to write recent.json via Rust:", err);
       }
 
       setInitialized(true);
@@ -53,39 +54,44 @@ export default function App() {
           display: "flex",
           justifyContent: "center",
           alignItems: "center",
-          fontFamily: "sans-serif",
+          fontFamily: "sans-serif"
         }}
       >
-        Writing JSON test data…
+        Initializing…
       </div>
     );
   }
 
-  // --- Simple routing between Home and Editor ---
+  // -------- HOME ROUTE --------
   if (route === "home") {
     return (
       <HomePage
-        onNew={() => {
-          // 🔥 UPDATED: nuova presentazione con frontmatter automatico
-          setProject({
-            content: generateNewPresentation(),
-          });
+        onNew={(proj) => {
+          if (!proj) return;
+          setProject(proj);
           setRoute("editor");
         }}
-        onOpen={(data) => {
-          setProject(data);
+        onOpen={(proj) => {
+          if (!proj) return;
+          setProject(proj);
           setRoute("editor");
         }}
       />
     );
   }
 
-  // EditorPage now includes theme + export HTML system
+  // -------- EDITOR ROUTE --------
+  if (!project) {
+    return <div>Error: project is null</div>;
+  }
+
   return (
     <EditorPage
       initialContent={project.content}
-      filePath={project.path}
-      onBack={() => setRoute("home")}
+      projectInfo={project.info}
+      onBack={() => {
+        setRoute("home");
+      }}
     />
   );
 }

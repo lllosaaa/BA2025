@@ -1,24 +1,26 @@
 // src/pages/EditorPage.tsx
 // ----------------------------------------------------
-// Markdown editor page with live preview, save/export,
-// PDF generation and theme selection for Reveal.js export.
+// Editor page for:
+//  - Editing slides.md
+//  - Live Reveal.js preview
+//  - Export HTML / PDF
+//  - InsertToolbar support
 // ----------------------------------------------------
 
 import { useState, useCallback, useRef, useMemo, useEffect } from "react";
 import PreviewThumbnails, { PreviewThumbnailsRef } from "../components/PreviewThumbnails";
 import Preview from "../components/Preview";
 import { buildExportHtml, exportHtml as exportHtmlDialog } from "../core/exportHtml";
-import { saveProject } from "../core/fs";
+import { saveSlides } from "../core/project";
 import "../styles.css";
 import { invoke } from "@tauri-apps/api/core";
 import MonacoEditor, { MonacoEditorRef } from "../components/MonacoEditor";
 import InsertToolbar from "../components/InsertToolbar";
 
-// frontmatter utilities
 import { parseFrontmatter } from "../core/frontmatter";
 import { updateFrontmatterKey } from "../core/frontmatterUpdate";
+import type { ProjectInfo } from "../core/project";
 
-// debounce hook
 function useDebouncedValue<T>(value: T, delay: number): T {
   const [debounced, setDebounced] = useState(value);
   useEffect(() => {
@@ -30,13 +32,13 @@ function useDebouncedValue<T>(value: T, delay: number): T {
 
 interface EditorPageProps {
   initialContent: string;
-  filePath?: string;
+  projectInfo: ProjectInfo;
   onBack: () => void;
 }
 
-export default function EditorPage({ initialContent, filePath, onBack }: EditorPageProps) {
+export default function EditorPage({ initialContent, projectInfo, onBack }: EditorPageProps) {
   const [code, setCode] = useState<string>(initialContent);
-  const [currentPath, setCurrentPath] = useState<string | undefined>(filePath);
+
   const [tab, setTab] = useState<"edit+thumbs" | "editor" | "preview">("edit+thumbs");
   const [leftWidth, setLeftWidth] = useState<number>(60);
   const [forceReloadKey, setForceReloadKey] = useState<number>(0);
@@ -67,24 +69,12 @@ export default function EditorPage({ initialContent, filePath, onBack }: EditorP
 
   const handleSmartSave = useCallback(async () => {
     try {
-      let path: string | null | undefined;
-
-      if (currentPath) {
-        path = await saveProject(code, currentPath);
-      } else {
-        path = await saveProject(code, undefined);
-      }
-
-      if (path === null) path = undefined;
-
-      if (path) {
-        setCurrentPath(path);
-        alert(`Saved successfully:\n${path}`);
-      }
+      await saveSlides(projectInfo, code);
+      alert("Saved successfully");
     } catch (err) {
       alert(`Error saving file:\n${err}`);
     }
-  }, [code, currentPath]);
+  }, [code, projectInfo]);
 
   const handleExportHtml = useCallback(async () => {
     try {
@@ -227,7 +217,7 @@ export default function EditorPage({ initialContent, filePath, onBack }: EditorP
       <div className="topbar">
         <div className="left">
           <button onClick={onBack}>← Home</button> &nbsp;
-          <strong>{currentPath ? currentPath.split("/").pop() : "Untitled"}</strong>
+          <strong>{projectInfo.projectDir.split("/").pop()}</strong>
         </div>
 
         <div className="center">
@@ -269,8 +259,8 @@ export default function EditorPage({ initialContent, filePath, onBack }: EditorP
                 <option value="">Solarized</option>
               </select>
 
-              <button onClick={handleSmartSave}>💾 Save</button>
-              <button onClick={() => setShowExportPopup(true)}>📤 Export…</button>
+              <button onClick={handleSmartSave}>Save</button>
+              <button onClick={() => setShowExportPopup(true)}>Export…</button>
             </>
           )}
         </div>
@@ -323,7 +313,7 @@ export default function EditorPage({ initialContent, filePath, onBack }: EditorP
 
             <div style={{ flex: 1, height: "100%" }}>
               <MonacoEditor
-                key={theme}         // FORZA REMOUNT AUTOMATICO DELL'EDITOR
+                key={theme}
                 ref={editorRef}
                 value={code}
                 onChange={setCode}

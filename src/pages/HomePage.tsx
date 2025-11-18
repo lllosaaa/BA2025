@@ -1,17 +1,28 @@
 // src/pages/HomePage.tsx
 // -------------------------------------------------------------
-// Homepage screen with "New Project", "Open Project",
-// and a Recent Files list loaded from appDataDir/recent.json (via Rust).
-// Supports macOS sandbox re-authorization if files can't be read.
+// Homepage with:
+//  - New Project  (choose base folder + project name dialog)
+//  - Open Project
+//  - Recent Projects
 // -------------------------------------------------------------
 
 import { useEffect, useState } from "react";
-import { openProject } from "../core/fs";
+import type { OpenedProject } from "../core/types";
+
+import {
+  selectBaseFolder,
+  createProjectAt,
+  openExistingProject,
+} from "../core/fsProjects";
+
 import { cleanupRecentFiles, loadRecentFiles } from "../core/recent";
-import { exists, readTextFile } from "@tauri-apps/plugin-fs";
+
+import { exists } from "@tauri-apps/plugin-fs";
 import { open } from "@tauri-apps/plugin-dialog";
 import { invoke } from "@tauri-apps/api/core";
+
 import { PlusCircle, FolderOpen, Clock } from "lucide-react";
+import ProjectNameDialog from "../components/ProjectNameDialog";
 
 interface RecentItem {
   path: string;
@@ -19,30 +30,32 @@ interface RecentItem {
 }
 
 interface HomePageProps {
-  onNew: () => void;
-  onOpen: (data: { path: string; content: string }) => void;
+  onNew: (proj: OpenedProject | null) => void;
+  onOpen: (proj: OpenedProject | null) => void;
 }
 
 export default function HomePage({ onNew, onOpen }: HomePageProps) {
   const [recent, setRecent] = useState<RecentItem[]>([]);
 
-  // Load recent.json from backend when the page mounts
+  // Popup state
+  const [showDialog, setShowDialog] = useState(false);
+  const [pendingBaseDir, setPendingBaseDir] = useState<string | null>(null);
+
+  // Load recent projects from backend or local fallback
   useEffect(() => {
     (async () => {
       try {
         const json = await invoke<string>("read_recent_json");
         const parsed = JSON.parse(json);
 
-        // Normalize keys (Rust -> JS)
         const normalized: RecentItem[] = parsed.map((item: any) => ({
           path: item.path,
           lastOpened: item.lastOpened ?? item.last_opened ?? "",
         }));
 
         setRecent(normalized);
-        console.log("📂 Loaded recent.json from Rust:", normalized);
       } catch (err) {
-        console.warn("⚠️ Backend recent.json unavailable, fallback to local recent.ts");
+        console.warn("Backend recent.json unavailable, using local fallback.");
         await cleanupRecentFiles();
         const list = await loadRecentFiles();
         setRecent(list);
@@ -50,77 +63,108 @@ export default function HomePage({ onNew, onOpen }: HomePageProps) {
     })();
   }, []);
 
-  // Open a new file via dialog
-  async function handleOpen() {
-    const project = await openProject();
-    if (project) {
-      onOpen(project);
+  // --- CREATE NEW PROJECT (STEP 1: choose base dir) ---
+  async function handleNewProject() {
+    const baseDir = await selectBaseFolder();
+    if (!baseDir) return;
+
+    setPendingBaseDir(baseDir);
+    setShowDialog(true);
+  }
+
+  // --- CREATE NEW PROJECT (STEP 2: enter project name) ---
+  async function handleCreateProject(name: string) {
+    setShowDialog(false);
+
+    if (!pendingBaseDir) return;
+
+    const proj = await createProjectAt(pendingBaseDir, name);
+    if (proj) {
+      onNew(proj);
+
+      // Refresh recent list
       try {
         const json = await invoke<string>("read_recent_json");
         const parsed = JSON.parse(json);
+
         const normalized: RecentItem[] = parsed.map((item: any) => ({
           path: item.path,
           lastOpened: item.lastOpened ?? item.last_opened ?? "",
         }));
+
         setRecent(normalized);
-      } catch (err) {
-        console.error("⚠️ Failed to refresh recent.json:", err);
-      }
+      } catch {}
+    }
+
+    setPendingBaseDir(null);
+  }
+
+  // --- OPEN EXISTING PROJECT ---
+  async function handleOpen() {
+    const proj = await openExistingProject();
+    if (proj) {
+      onOpen(proj);
+
+      // Refresh recent list
+      try {
+        const json = await invoke<string>("read_recent_json");
+        const parsed = JSON.parse(json);
+
+        const normalized: RecentItem[] = parsed.map((item: any) => ({
+          path: item.path,
+          lastOpened: item.lastOpened ?? item.last_opened ?? "",
+        }));
+
+        setRecent(normalized);
+      } catch {}
     }
   }
 
-  // Open one of the recent files (with macOS sandbox re-authorization)
+  // --- OPEN FROM RECENT ---
   async function handleOpenRecent(item: RecentItem) {
     try {
-      // 1️⃣ Check if file exists at saved path
-      const fileExists = await exists(item.path);
-      if (!fileExists) {
-        alert("⚠️ The file no longer exists at the saved location.");
+      const slidesExists = await exists(item.path + "/slides.md");
+      if (!slidesExists) {
+        alert("This project no longer exists at the saved location.");
         return;
       }
 
-      // 2️⃣ Try reading file content
-      let content: string;
-      try {
-        content = await readTextFile(item.path);
-      } catch (e) {
-        console.warn("⚠️ Direct read failed, requesting re-authorization:", e);
-        // macOS sandbox: ask user to reselect the file to renew access
-        const selected = await open({
-          multiple: false,
-          defaultPath: item.path,
-          title: "Reopen file",
-        });
-        if (!selected || typeof selected !== "string") {
-          alert("❌ Cannot access this file. Please select it again.");
-          return;
-        }
-        content = await readTextFile(selected);
-        // Update backend with new path (if different)
-        await invoke("append_recent_entry", { path: selected });
+      // macOS sandbox: renew access
+      const selected = await open({
+        directory: true,
+        multiple: false,
+        defaultPath: item.path,
+        title: "Reopen project folder",
+      });
+
+      if (!selected || typeof selected !== "string") {
+        alert("Cannot open this project. Please select it again.");
+        return;
       }
 
-      // 3️⃣ Open file in editor
-      onOpen({ path: item.path, content });
+      const proj = await openExistingProject();
+      if (proj) onOpen(proj);
 
-      // 4️⃣ Refresh timestamp in backend
+      // Renew timestamp in backend
       await invoke("append_recent_entry", { path: item.path });
 
-      // 5️⃣ Reload recent list
+      // Reload recent list
       const json = await invoke<string>("read_recent_json");
       const parsed = JSON.parse(json);
+
       const normalized: RecentItem[] = parsed.map((item: any) => ({
         path: item.path,
         lastOpened: item.lastOpened ?? item.last_opened ?? "",
       }));
+
       setRecent(normalized);
     } catch (err) {
-      console.error("❌ Error opening recent file:", err);
-      alert("❌ Unable to open this file. It may have been moved or deleted.");
+      console.error("Error opening recent project:", err);
+      alert("Unable to open this project. It may have been moved or deleted.");
     }
   }
 
-  // Format date as hh:mm, dd.mm.yyyy
+  // Format date
   function formatDateSafe(dateStr: string): string {
     try {
       if (!dateStr) return "—";
@@ -144,34 +188,38 @@ export default function HomePage({ onNew, onOpen }: HomePageProps) {
       <h1 className="title">Welcome to Presenter</h1>
 
       <div className="actions">
-        <button className="btn" onClick={onNew}>
+        <button className="btn" onClick={handleNewProject}>
           <PlusCircle size={20} /> New Project
         </button>
+
         <button className="btn" onClick={handleOpen}>
           <FolderOpen size={20} /> Open Project
         </button>
       </div>
 
+      {/* --- PROJECT NAME POPUP --- */}
+      <ProjectNameDialog
+        visible={showDialog}
+        defaultName="New Presentation"
+        onCancel={() => setShowDialog(false)}
+        onConfirm={handleCreateProject}
+      />
+
       {recent.length > 0 && (
         <div className="recent-section">
           <div className="recent-header">
             <h3>
-              <Clock size={16} /> Recent Files
+              <Clock size={16} /> Recent Projects
             </h3>
           </div>
 
           <ul className="recent-list">
             {recent.map((r) => (
               <li key={r.path}>
-                <button
-                  className="recent-item"
-                  onClick={() => handleOpenRecent(r)}
-                >
+                <button className="recent-item" onClick={() => handleOpenRecent(r)}>
                   <div className="recent-row">
                     <span className="recent-name">{r.path.split("/").pop()}</span>
-                    <span className="recent-date">
-                      {formatDateSafe(r.lastOpened)}
-                    </span>
+                    <span className="recent-date">{formatDateSafe(r.lastOpened)}</span>
                   </div>
                 </button>
               </li>
@@ -182,7 +230,7 @@ export default function HomePage({ onNew, onOpen }: HomePageProps) {
 
       {recent.length === 0 && (
         <p style={{ marginTop: 40, opacity: 0.6 }}>
-          No recent files yet. Open or save a project to see it here.
+          No recent projects yet. Create or open a project to see it here.
         </p>
       )}
     </div>
