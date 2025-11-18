@@ -7,7 +7,7 @@
 import { useState, useCallback, useRef, useMemo, useEffect } from "react";
 import PreviewThumbnails, { PreviewThumbnailsRef } from "../components/PreviewThumbnails";
 import Preview from "../components/Preview";
-import { buildExportHtml } from "../core/exportHtml";
+import { buildExportHtml, exportHtml as exportHtmlDialog } from "../core/exportHtml";
 import { saveProject } from "../core/fs";
 import "../styles.css";
 import { invoke } from "@tauri-apps/api/core";
@@ -39,6 +39,7 @@ export default function EditorPage({ initialContent, filePath, onBack }: EditorP
   const [isExporting, setIsExporting] = useState<boolean>(false);
   const [isDragging, setIsDragging] = useState(false);
   const [theme, setTheme] = useState<string>("black");
+  const [showExportPopup, setShowExportPopup] = useState<boolean>(false);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const thumbRef = useRef<PreviewThumbnailsRef>(null);
@@ -52,20 +53,41 @@ export default function EditorPage({ initialContent, filePath, onBack }: EditorP
     [debouncedCode, theme]
   );
 
-  // --- EXPORT HTML
-  const exportHtml = useCallback(() => {
-    const blob = new Blob([htmlExport], { type: "text/html" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "presentation.html";
-    a.click();
-    URL.revokeObjectURL(url);
-  }, [htmlExport]);
-
-  // --- EXPORT PDF (tauri command)
-  const exportPdf = useCallback(async () => {
+  // --- SMART SAVE (Save or Save As)
+  const handleSmartSave = useCallback(async () => {
     try {
+      let path: string | null | undefined;
+
+      if (currentPath) {
+        path = await saveProject(code, currentPath);
+      } else {
+        path = await saveProject(code, undefined);
+      }
+
+      if (path === null) path = undefined;
+
+      if (path) {
+        setCurrentPath(path);
+        alert(`✅ Saved successfully:\n${path}`);
+      }
+    } catch (err) {
+      alert(`❌ Error saving file:\n${err}`);
+    }
+  }, [code, currentPath]);
+
+  // --- EXPORT ACTIONS (triggered by popup buttons)
+  const handleExportHtml = useCallback(async () => {
+    try {
+      setShowExportPopup(false);
+      await exportHtmlDialog(code, "Presentation", theme);
+    } catch (err) {
+      alert(`❌ Error exporting HTML:\n${err}`);
+    }
+  }, [code, theme]);
+
+  const handleExportPdf = useCallback(async () => {
+    try {
+      setShowExportPopup(false);
       setIsExporting(true);
       const result = await invoke<string>("export_pdf", {
         htmlcontent: htmlExport,
@@ -78,23 +100,6 @@ export default function EditorPage({ initialContent, filePath, onBack }: EditorP
       setIsExporting(false);
     }
   }, [htmlExport]);
-
-  // --- SAVE and SAVE AS
-  const handleSave = useCallback(async () => {
-    const path = await saveProject(code, currentPath);
-    if (path) {
-      setCurrentPath(path);
-      alert(`✅ Saved successfully:\n${path}`);
-    }
-  }, [code, currentPath]);
-
-  const handleSaveAs = useCallback(async () => {
-    const path = await saveProject(code, undefined);
-    if (path) {
-      setCurrentPath(path);
-      alert(`✅ Saved as new file:\n${path}`);
-    }
-  }, [code]);
 
   // --- drag resize logic
   const startDrag = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
@@ -123,6 +128,7 @@ export default function EditorPage({ initialContent, filePath, onBack }: EditorP
 
   return (
     <div className="app">
+      {/* --- Overlay for PDF export progress */}
       {isExporting && (
         <div className="loading-overlay">
           <div className="loading-box">
@@ -132,6 +138,85 @@ export default function EditorPage({ initialContent, filePath, onBack }: EditorP
         </div>
       )}
 
+      {/* --- Export popup overlay */}
+      {showExportPopup && (
+        <div
+          style={{
+            position: "fixed",
+            top: 0,
+            left: 0,
+            width: "100vw",
+            height: "100vh",
+            backgroundColor: "rgba(0,0,0,0.6)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            zIndex: 9999,
+          }}
+          onClick={() => setShowExportPopup(false)}
+        >
+          <div
+            style={{
+              backgroundColor: "#1f1f23",
+              color: "#fff",
+              borderRadius: "1rem",
+              boxShadow: "0 4px 20px rgba(0,0,0,0.4)",
+              padding: "2rem",
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+              gap: "1rem",
+              minWidth: "320px",
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h2 style={{ fontSize: "1.25rem", fontWeight: 600 }}>Export Presentation</h2>
+            <p style={{ color: "#ccc", marginBottom: "0.5rem" }}>Choose the format:</p>
+            <div style={{ display: "flex", gap: "1rem" }}>
+              <button
+                onClick={handleExportHtml}
+                style={{
+                  backgroundColor: "#2563eb",
+                  padding: "0.5rem 1rem",
+                  borderRadius: "0.5rem",
+                  border: "none",
+                  cursor: "pointer",
+                  color: "white",
+                }}
+              >
+                Export as HTML
+              </button>
+              <button
+                onClick={handleExportPdf}
+                style={{
+                  backgroundColor: "#16a34a",
+                  padding: "0.5rem 1rem",
+                  borderRadius: "0.5rem",
+                  border: "none",
+                  cursor: "pointer",
+                  color: "white",
+                }}
+              >
+                Export as PDF
+              </button>
+            </div>
+            <button
+              onClick={() => setShowExportPopup(false)}
+              style={{
+                marginTop: "0.5rem",
+                color: "#aaa",
+                background: "none",
+                border: "none",
+                cursor: "pointer",
+              }}
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* --- Top bar */}
       <div className="topbar">
         <div className="left">
           <button onClick={onBack}>← Home</button> &nbsp;
@@ -177,17 +262,14 @@ export default function EditorPage({ initialContent, filePath, onBack }: EditorP
                 <option value="solarized">Solarized</option>
               </select>
 
-              <button onClick={handleSave}>💾 Save</button>
-              <button onClick={handleSaveAs}>📝 Save As…</button>
-              <button onClick={exportHtml}>⬇️ Export HTML</button>
-              <button onClick={exportPdf} disabled={isExporting}>
-                {isExporting ? "🖨️ Exporting…" : "🖨️ Export PDF"}
-              </button>
+              <button onClick={handleSmartSave}>💾 Save</button>
+              <button onClick={() => setShowExportPopup(true)}>📤 Export…</button>
             </>
           )}
         </div>
       </div>
 
+      {/* --- Editor + thumbnails */}
       {tab === "edit+thumbs" && (
         <div
           className="split-container"
@@ -273,6 +355,7 @@ export default function EditorPage({ initialContent, filePath, onBack }: EditorP
         </div>
       )}
 
+      {/* --- Editor only */}
       {tab === "editor" && (
         <section
           className="pane editor-pane fullscreen"
@@ -314,6 +397,7 @@ export default function EditorPage({ initialContent, filePath, onBack }: EditorP
         </section>
       )}
 
+      {/* --- Preview only */}
       {tab === "preview" && (
         <section className="pane preview-pane fullscreen">
           <Preview code={debouncedCode} mode="preview" theme={theme} />

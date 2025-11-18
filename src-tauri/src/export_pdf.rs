@@ -104,43 +104,67 @@ pub async fn export_pdf(
 fn locate_decktape_path() -> Option<PathBuf> {
     let exe = std::env::current_exe().ok()?;
     let exe_dir = exe.parent()?;
+
+    // Most common locations:
     let candidates = [
-        exe_dir.join("../Resources/_up_/node_modules/decktape/decktape.js"),
-        exe_dir.join("../Resources/node_modules/decktape/decktape.js"),
-        exe_dir.join("../../node_modules/decktape/decktape.js"), // dev mode
+        exe_dir.join("../Resources/_up_/node_modules/decktape/decktape.js"), // bundle variant 1
+        exe_dir.join("../Resources/node_modules/decktape/decktape.js"),      // bundle variant 2
+        exe_dir.join("../../../node_modules/decktape/decktape.js"),          // dev mode (src-tauri/target/debug -> ../../..)
+        exe_dir.join("../../node_modules/decktape/decktape.js"),             // fallback dev mode
     ];
 
-    for candidate in candidates {
+    for candidate in &candidates {
+        println!("🔍 Checking DeckTape path: {:?}", candidate);
         if candidate.exists() {
-            return Some(candidate.canonicalize().unwrap_or(candidate));
+            println!("✅ Found DeckTape at: {:?}", candidate);
+            return Some(candidate.canonicalize().unwrap_or(candidate.to_path_buf()));
         }
     }
+
+    println!("❌ DeckTape not found in any expected path.");
     None
 }
 
-/// Locate bundled Node binary (in Resources/node/bin/node)
+
+/// Locate Node.js binary (bundled or system)
 fn locate_node_path() -> Option<PathBuf> {
     let exe = std::env::current_exe().ok()?;
     let exe_dir = exe.parent()?;
-    let candidates = [
-        exe_dir.join("../Resources/node/bin/node"), // bundled node
-        exe_dir.join("../../node/bin/node"),        // dev mode
+
+    // 1. Bundled locations (when app is built)
+    let bundle_candidates = [
+        exe_dir.join("../Resources/node/bin/node"),
+        exe_dir.join("../../node/bin/node"),
     ];
 
-    for candidate in candidates {
+    for candidate in &bundle_candidates {
+        println!("🔍 Checking bundled Node path: {:?}", candidate);
         if candidate.exists() {
-            return Some(candidate.canonicalize().unwrap_or(candidate));
+            println!("✅ Found bundled Node at: {:?}", candidate);
+            return Some(candidate.canonicalize().unwrap_or(candidate.to_path_buf()));
         }
     }
+
+    // 2. Fallback to system Node (dev mode)
+    if let Ok(output) = std::process::Command::new("which").arg("node").output() {
+        let path = String::from_utf8_lossy(&output.stdout).trim().to_string();
+        if !path.is_empty() {
+            let node_path = PathBuf::from(path);
+            println!("✅ Using system Node binary at: {:?}", node_path);
+            return Some(node_path);
+        }
+    }
+
+    println!("❌ Node not found (neither bundled nor system).");
     None
 }
+
+
 
 /// Locate Chromium binary bundled under Resources/chromium/
 fn locate_chromium_path() -> Option<PathBuf> {
     let exe = std::env::current_exe().ok()?;
     let exe_dir = exe.parent()?;
-
-    // NOTE: Update "mac-142.0.7444.61" if Puppeteer downloads a different version
     let candidates = [
         exe_dir.join("../Resources/chromium/mac-142.0.7444.61/chrome-mac-x64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing"),
         exe_dir.join("../../chromium/mac-142.0.7444.61/chrome-mac-x64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing"),

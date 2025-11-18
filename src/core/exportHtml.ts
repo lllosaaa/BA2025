@@ -1,10 +1,13 @@
 // src/core/exportHtml.ts
 // ----------------------------------------------------
-// Builds a standalone HTML presentation using Reveal.js.
+// Builds and exports a standalone HTML presentation using Reveal.js.
+// Prompts the user to choose the save location and file name.
 // Supports dynamic theme selection for export.
 // ----------------------------------------------------
 
 import { toSlidesHtml } from "./markdown";
+import { save } from "@tauri-apps/plugin-dialog";
+import { writeTextFile } from "@tauri-apps/plugin-fs";
 
 /**
  * Build a standalone HTML presentation from Markdown.
@@ -65,4 +68,42 @@ export function buildExportHtml(markdown: string, title: string, theme: string):
   </script>
 </body>
 </html>`;
+}
+
+/**
+ * Export the presentation to a standalone HTML file.
+ * Opens a save dialog to let the user choose the location and filename.
+ */
+export async function exportHtml(markdown: string, title: string, theme: string) {
+  try {
+    // 1️⃣ Ask user where to save the file
+    const filePath = await save({
+      defaultPath: `${title}.html`,
+      filters: [
+        {
+          name: "HTML files",
+          extensions: ["html"],
+        },
+      ],
+    });
+
+    // User canceled the dialog
+    if (!filePath) {
+      console.log("❌ Export cancelled by user");
+      return;
+    }
+
+    // 2️⃣ Build the HTML document
+    const htmlContent = buildExportHtml(markdown, title, theme);
+
+    // 3️⃣ Write the file to the chosen path
+    await writeTextFile(filePath, htmlContent);
+
+    console.log(`✅ HTML exported to: ${filePath}`);
+
+    // 4️⃣ (Optional) Open the exported file automatically in default browser
+    await open(filePath);
+  } catch (err) {
+    console.error("❌ Error exporting HTML:", err);
+  }
 }
