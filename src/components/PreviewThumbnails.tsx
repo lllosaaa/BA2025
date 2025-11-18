@@ -1,13 +1,14 @@
 // src/components/PreviewThumbnails.tsx
 // ----------------------------------------------------
 // Thumbnail list rendering each slide with its own iframe.
-// Supports force reload and theme change.
+// Loads frontmatter to determine the theme.
 // ----------------------------------------------------
 
 import { forwardRef, useImperativeHandle, useMemo, useRef, useState } from "react";
 import PreviewThumbnail from "./PreviewThumbnail";
 import { buildPreviewHtmlForSlide } from "../core/previewHtml";
 import { toSlidesHtml } from "../core/markdown";
+import { parseFrontmatter } from "../core/frontmatter";
 
 export type PreviewThumbnailsRef = { scrollToSlide: (i: number) => void };
 
@@ -17,6 +18,9 @@ export default forwardRef<
 >((props, ref) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const [selected, setSelected] = useState(0);
+
+  const fm = useMemo(() => parseFrontmatter(props.code).data || {}, [props.code]);
+  const effectiveTheme = fm.theme ?? props.theme;
 
   const slidesHtml = useMemo(() => toSlidesHtml(props.code), [props.code]);
 
@@ -32,8 +36,9 @@ export default forwardRef<
       {slidesHtml.map((slideHtml, idx) => {
         const previewDocHtml = buildPreviewHtmlForSlide(slideHtml, {
           title: props.title,
-          theme: props.theme,
+          theme: effectiveTheme,
         });
+
         const active = idx === selected;
 
         return (
@@ -54,7 +59,7 @@ export default forwardRef<
                 previewDocHtml={previewDocHtml}
                 lastFullUpdate={props.forceReloadKey}
                 selected={active}
-                theme={props.theme}
+                theme={effectiveTheme}
               />
             </div>
           </button>

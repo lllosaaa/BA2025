@@ -2,37 +2,37 @@
 // ----------------------------------------------------
 // Builds and exports a standalone HTML presentation using Reveal.js.
 // Prompts the user to choose the save location and file name.
-// Supports dynamic theme selection for export.
+// Supports dynamic theme selection for export and frontmatter overrides.
 // ----------------------------------------------------
 
 import { toSlidesHtml } from "./markdown";
 import { save } from "@tauri-apps/plugin-dialog";
 import { writeTextFile } from "@tauri-apps/plugin-fs";
+import { parseFrontmatter } from "./frontmatter";
 
 /**
  * Build a standalone HTML presentation from Markdown.
- * @param markdown - The Markdown source.
- * @param title - The presentation title.
- * @param theme - Reveal.js theme name (e.g. "black", "white", "moon").
+ * Frontmatter (title/theme) overrides the function parameters when present.
  */
 export function buildExportHtml(markdown: string, title: string, theme: string): string {
-  const slidesHtml = toSlidesHtml(markdown);
+  const fm = parseFrontmatter(markdown).data || {};
+
+  const finalTitle = fm.title ?? title;
+  const finalTheme = fm.theme ?? theme;
+
+  const slidesHtml = toSlidesHtml(parseFrontmatter(markdown).content);
 
   return `<!doctype html>
 <html>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1.0">
-  <title>${title}</title>
+  <title>${finalTitle}</title>
 
-  <!-- Core Reveal.js styles -->
   <link rel="stylesheet" href="https://unpkg.com/reveal.js/dist/reveal.css">
-
-  <!-- Dynamic theme -->
-  <link rel="stylesheet" href="https://unpkg.com/reveal.js/dist/theme/${theme}.css" id="theme">
+  <link rel="stylesheet" href="https://unpkg.com/reveal.js/dist/theme/${finalTheme}.css" id="theme">
 
   <style>
-    /* Ensure full-screen layout */
     html, body {
       width: 100%;
       height: 100%;
@@ -41,7 +41,6 @@ export function buildExportHtml(markdown: string, title: string, theme: string):
       background: #000;
       overflow: hidden;
     }
-
     .reveal {
       width: 100%;
       height: 100%;
@@ -76,9 +75,13 @@ export function buildExportHtml(markdown: string, title: string, theme: string):
  */
 export async function exportHtml(markdown: string, title: string, theme: string) {
   try {
-    // 1️⃣ Ask user where to save the file
+    const fm = parseFrontmatter(markdown).data || {};
+    const suggestedName = fm.title?.trim()
+      ? `${fm.title.trim()}.html`
+      : `${title}.html`;
+
     const filePath = await save({
-      defaultPath: `${title}.html`,
+      defaultPath: suggestedName,
       filters: [
         {
           name: "HTML files",
@@ -87,23 +90,18 @@ export async function exportHtml(markdown: string, title: string, theme: string)
       ],
     });
 
-    // User canceled the dialog
     if (!filePath) {
-      console.log("❌ Export cancelled by user");
+      console.log("Export cancelled by user");
       return;
     }
 
-    // 2️⃣ Build the HTML document
     const htmlContent = buildExportHtml(markdown, title, theme);
-
-    // 3️⃣ Write the file to the chosen path
     await writeTextFile(filePath, htmlContent);
 
-    console.log(`✅ HTML exported to: ${filePath}`);
+    console.log(`HTML exported to: ${filePath}`);
 
-    // 4️⃣ (Optional) Open the exported file automatically in default browser
     await open(filePath);
   } catch (err) {
-    console.error("❌ Error exporting HTML:", err);
+    console.error("Error exporting HTML:", err);
   }
 }

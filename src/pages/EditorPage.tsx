@@ -14,6 +14,10 @@ import { invoke } from "@tauri-apps/api/core";
 import MonacoEditor, { MonacoEditorRef } from "../components/MonacoEditor";
 import InsertToolbar from "../components/InsertToolbar";
 
+// 🔥 NEW: frontmatter utilities
+import { parseFrontmatter } from "../core/frontmatter";
+import { updateFrontmatterKey } from "../core/frontmatterUpdate";
+
 // --- debounce hook
 function useDebouncedValue<T>(value: T, delay: number): T {
   const [debounced, setDebounced] = useState(value);
@@ -31,6 +35,7 @@ interface EditorPageProps {
 }
 
 export default function EditorPage({ initialContent, filePath, onBack }: EditorPageProps) {
+  // --- Editor content state
   const [code, setCode] = useState<string>(initialContent);
   const [currentPath, setCurrentPath] = useState<string | undefined>(filePath);
   const [tab, setTab] = useState<"edit+thumbs" | "editor" | "preview">("edit+thumbs");
@@ -38,7 +43,12 @@ export default function EditorPage({ initialContent, filePath, onBack }: EditorP
   const [forceReloadKey, setForceReloadKey] = useState<number>(0);
   const [isExporting, setIsExporting] = useState<boolean>(false);
   const [isDragging, setIsDragging] = useState(false);
-  const [theme, setTheme] = useState<string>("black");
+
+  // 🔥 NEW: theme is now read from frontmatter
+  const initialFrontmatter = parseFrontmatter(initialContent).data;
+  const initialTheme = initialFrontmatter.theme ?? "black";
+  const [theme, setTheme] = useState<string>(initialTheme);
+
   const [showExportPopup, setShowExportPopup] = useState<boolean>(false);
 
   const containerRef = useRef<HTMLDivElement>(null);
@@ -52,6 +62,12 @@ export default function EditorPage({ initialContent, filePath, onBack }: EditorP
     () => buildExportHtml(debouncedCode, "Presentation", theme),
     [debouncedCode, theme]
   );
+
+  // 🔥 NEW: when user selects a new theme → update frontmatter
+  function handleThemeChange(newTheme: string) {
+    setTheme(newTheme);
+    setCode(prev => updateFrontmatterKey(prev, "theme", newTheme));
+  }
 
   // --- SMART SAVE (Save or Save As)
   const handleSmartSave = useCallback(async () => {
@@ -251,7 +267,7 @@ export default function EditorPage({ initialContent, filePath, onBack }: EditorP
               <select
                 id="themeSelect"
                 value={theme}
-                onChange={(e) => setTheme(e.target.value)}
+                onChange={(e) => handleThemeChange(e.target.value)}
               >
                 <option value="black">Black</option>
                 <option value="white">White</option>

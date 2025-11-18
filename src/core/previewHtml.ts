@@ -2,42 +2,50 @@
 // ----------------------------------------------------
 // Builds preview HTML for thumbnail iframes.
 // Includes Reveal.js via CDN and supports dynamic theme selection.
+// Frontmatter is applied when provided.
 // ----------------------------------------------------
+
+import { parseFrontmatter } from "./frontmatter";
 
 export function buildPreviewHtmlForSlide(
   slideHtml: string,
   opts?: { title?: string; theme?: string }
 ) {
   const title = opts?.title ?? "Preview";
-  const theme = opts?.theme ?? "black";
 
-  // Build Reveal CDN document with dynamic theme
+  const fm = parseFrontmatter(slideHtml).data || {};
+  const finalTheme = fm.theme ?? opts?.theme ?? "black";
+
   return `<!doctype html>
 <html>
   <head>
     <meta charset="utf-8"/>
     <title>${escapeHtml(title)}</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+
     <link rel="preconnect" href="https://unpkg.com">
     <link rel="stylesheet" href="https://unpkg.com/reveal.js/dist/reveal.css">
-    <link rel="stylesheet" href="https://unpkg.com/reveal.js/dist/theme/${theme}.css" id="theme">
+    <link rel="stylesheet" href="https://unpkg.com/reveal.js/dist/theme/${finalTheme}.css" id="theme">
+
     <style>
       html, body { margin:0; padding:0; background:#111; }
       .reveal { width:100%; height:100%; }
-      /* 16:9 aspect ratio for thumbnail view */
       .reveal .slides { aspect-ratio: 16 / 9; }
     </style>
   </head>
+
   <body>
     <div class="reveal">
       <div class="slides">${slideHtml || ""}</div>
     </div>
+
     <script src="https://unpkg.com/reveal.js/dist/reveal.js"></script>
     <script>${PREVIEW_SMALL_JS}</script>
+
     <script>
-      // Initialize Reveal after DOM is ready
       (function init(){
         if (!window.Reveal) return;
+
         function safeInit() {
           try {
             Reveal.initialize({
@@ -48,8 +56,12 @@ export function buildPreviewHtmlForSlide(
             });
           } catch(e) {}
         }
-        if (document.readyState === 'complete' || document.readyState === 'interactive') safeInit();
-        else document.addEventListener('DOMContentLoaded', safeInit);
+
+        if (document.readyState === 'complete' || document.readyState === 'interactive') {
+          safeInit();
+        } else {
+          document.addEventListener('DOMContentLoaded', safeInit);
+        }
       })();
     </script>
   </body>
@@ -63,7 +75,7 @@ function escapeHtml(s: string) {
 }
 
 // ----------------------------------------------------
-// PREVIEW_SMALL_JS: Lightweight reveal config for thumbnails
+// Lightweight reveal configuration for thumbnails
 // ----------------------------------------------------
 const PREVIEW_SMALL_JS = `
 var MOONSLIDE_ENV = 'preview-small';
@@ -103,7 +115,9 @@ function updatePreview(newSlides) {
   var parsed = createSlideContents(newSlides || '');
   removeAllChildren(slidesContainer);
   slidesContainer.appendChild(parsed);
-  performWithDisabledLayout(function() { try { Reveal.configure({}); } catch(e){} });
+  performWithDisabledLayout(function() {
+    try { Reveal.configure({}); } catch(e){}
+  });
   runAllPlugins();
   try { Reveal.configure({}); } catch(e){}
 }

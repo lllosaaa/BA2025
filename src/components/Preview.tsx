@@ -1,7 +1,7 @@
 // src/components/Preview.tsx
 // ----------------------------------------------------
 // Live Reveal.js preview component.
-// Fixed: dynamic themes now also change background color correctly.
+// Applies frontmatter settings before rendering slides.
 // ----------------------------------------------------
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
@@ -10,6 +10,7 @@ import "reveal.js/dist/reveal.css";
 import { markdownToHtml } from "../core/markdownPipeline";
 import { mdxSectionToHtml } from "../core/mdxRuntime";
 import { MDXProvider } from "@mdx-js/react";
+import { parseFrontmatter } from "../core/frontmatter";
 
 const MDXComponents = {
   MyBox: (p: React.PropsWithChildren) => (
@@ -46,9 +47,14 @@ export default function Preview({
   const hostRef = useRef<HTMLDivElement>(null);
   const deckRef = useRef<Reveal.Api | null>(null);
   const [slidesHtml, setSlidesHtml] = useState<string>("");
+
+  // Extract frontmatter and determine effective theme
+  const fm = useMemo(() => parseFrontmatter(code).data || {}, [code]);
+  const effectiveTheme = fm.theme ?? theme;
+
   const isMDX = useMemo(() => looksLikeMdx(code), [code]);
 
-  // Convert Markdown/MDX → HTML
+  // Convert Markdown/MDX into HTML sections
   useEffect(() => {
     let cancelled = false;
 
@@ -58,7 +64,9 @@ export default function Preview({
         return;
       }
 
-      const sections = splitSlides(code);
+      const content = parseFrontmatter(code).content;
+      const sections = splitSlides(content);
+
       try {
         let html = "";
         if (isMDX) {
@@ -70,18 +78,19 @@ export default function Preview({
           const renderedParts = await Promise.all(
             sections.map((p) => markdownToHtml(p))
           );
-          html = renderedParts.map((p) => `<section>${p}</section>`).join("\n");
+          html = renderedParts.map((p) => `<section>${p.html}</section>`).join("\n");
         }
         if (!cancelled) setSlidesHtml(html);
       } catch (e) {
-        console.error("MDX render failed, fallback to Markdown:", e);
+        const contentFallback = parseFrontmatter(code).content;
         const renderedParts = await Promise.all(
-          splitSlides(code).map((p) => markdownToHtml(p))
+          splitSlides(contentFallback).map((p) => markdownToHtml(p))
         );
-        if (!cancelled)
+        if (!cancelled) {
           setSlidesHtml(
-            renderedParts.map((p) => `<section>${p}</section>`).join("\n")
+            renderedParts.map((p) => `<section>${p.html}</section>`).join("\n")
           );
+        }
       }
     }
 
@@ -91,7 +100,7 @@ export default function Preview({
     };
   }, [code, isMDX]);
 
-  // Initialize Reveal.js + apply theme
+  // Initialize Reveal.js and apply theme
   useEffect(() => {
     if (!hostRef.current) return;
 
@@ -105,9 +114,8 @@ export default function Preview({
       return;
     }
 
-    // Inject Reveal container + theme link + small style override
     hostRef.current.innerHTML = `
-      <link rel="stylesheet" href="https://unpkg.com/reveal.js/dist/theme/${theme}.css">
+      <link rel="stylesheet" href="https://unpkg.com/reveal.js/dist/theme/${effectiveTheme}.css">
       <style>
         html, body, .reveal {
           width: 100%;
@@ -161,9 +169,9 @@ export default function Preview({
     // @ts-ignore
     deckRef.current = new Reveal(revealRoot);
     deckRef.current.initialize(revealOptions);
-  }, [slidesHtml, mode, theme]);
+  }, [slidesHtml, mode, effectiveTheme]);
 
-  // Scale dynamically
+  // Dynamic scaling
   useEffect(() => {
     const pane = hostRef.current?.closest(".preview-pane") as HTMLElement;
     if (!pane) return;
@@ -189,7 +197,6 @@ export default function Preview({
           height: "100%",
           width: "100%",
           overflowY: "auto",
-          // ❌ removed fixed background color
           padding: mode === "split" ? "10px 0" : 0,
           display: "flex",
           justifyContent: "center",

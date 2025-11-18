@@ -1,7 +1,7 @@
 // src/components/PreviewThumbnail.tsx
 // ----------------------------------------------------
 // Thumbnail iframe for a single slide.
-// Reloads when the theme or template changes.
+// Reloads on theme or forced update.
 // ----------------------------------------------------
 
 import { useEffect, useRef, useState } from "react";
@@ -16,7 +16,6 @@ export default function PreviewThumbnail(props: {
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const [srcDoc, setSrcDoc] = useState(props.previewDocHtml);
 
-  // Update slide content live
   useEffect(() => {
     const win = iframeRef.current?.contentWindow;
     if (win) {
@@ -24,7 +23,6 @@ export default function PreviewThumbnail(props: {
     }
   }, [props.slideHtml]);
 
-  // Full reload when theme or forced update changes
   useEffect(() => {
     setSrcDoc(props.previewDocHtml);
   }, [props.lastFullUpdate, props.theme]);

@@ -34,6 +34,7 @@
   },
   "devDependencies": {
     "@tauri-apps/cli": "2.9.2",
+    "@types/js-yaml": "^4.0.9",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "@types/reveal.js": "^5.2.0",
