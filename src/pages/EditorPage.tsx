@@ -14,11 +14,11 @@ import { invoke } from "@tauri-apps/api/core";
 import MonacoEditor, { MonacoEditorRef } from "../components/MonacoEditor";
 import InsertToolbar from "../components/InsertToolbar";
 
-// 🔥 NEW: frontmatter utilities
+// frontmatter utilities
 import { parseFrontmatter } from "../core/frontmatter";
 import { updateFrontmatterKey } from "../core/frontmatterUpdate";
 
-// --- debounce hook
+// debounce hook
 function useDebouncedValue<T>(value: T, delay: number): T {
   const [debounced, setDebounced] = useState(value);
   useEffect(() => {
@@ -35,7 +35,6 @@ interface EditorPageProps {
 }
 
 export default function EditorPage({ initialContent, filePath, onBack }: EditorPageProps) {
-  // --- Editor content state
   const [code, setCode] = useState<string>(initialContent);
   const [currentPath, setCurrentPath] = useState<string | undefined>(filePath);
   const [tab, setTab] = useState<"edit+thumbs" | "editor" | "preview">("edit+thumbs");
@@ -44,7 +43,6 @@ export default function EditorPage({ initialContent, filePath, onBack }: EditorP
   const [isExporting, setIsExporting] = useState<boolean>(false);
   const [isDragging, setIsDragging] = useState(false);
 
-  // 🔥 NEW: theme is now read from frontmatter
   const initialFrontmatter = parseFrontmatter(initialContent).data;
   const initialTheme = initialFrontmatter.theme ?? "black";
   const [theme, setTheme] = useState<string>(initialTheme);
@@ -57,19 +55,16 @@ export default function EditorPage({ initialContent, filePath, onBack }: EditorP
 
   const debouncedCode = useDebouncedValue(code, 300);
 
-  // Build HTML presentation using current theme
   const htmlExport = useMemo(
     () => buildExportHtml(debouncedCode, "Presentation", theme),
     [debouncedCode, theme]
   );
 
-  // 🔥 NEW: when user selects a new theme → update frontmatter
   function handleThemeChange(newTheme: string) {
     setTheme(newTheme);
-    setCode(prev => updateFrontmatterKey(prev, "theme", newTheme));
+    setCode((prev) => updateFrontmatterKey(prev, "theme", newTheme));
   }
 
-  // --- SMART SAVE (Save or Save As)
   const handleSmartSave = useCallback(async () => {
     try {
       let path: string | null | undefined;
@@ -84,20 +79,19 @@ export default function EditorPage({ initialContent, filePath, onBack }: EditorP
 
       if (path) {
         setCurrentPath(path);
-        alert(`✅ Saved successfully:\n${path}`);
+        alert(`Saved successfully:\n${path}`);
       }
     } catch (err) {
-      alert(`❌ Error saving file:\n${err}`);
+      alert(`Error saving file:\n${err}`);
     }
   }, [code, currentPath]);
 
-  // --- EXPORT ACTIONS (triggered by popup buttons)
   const handleExportHtml = useCallback(async () => {
     try {
       setShowExportPopup(false);
       await exportHtmlDialog(code, "Presentation", theme);
     } catch (err) {
-      alert(`❌ Error exporting HTML:\n${err}`);
+      alert(`Error exporting HTML:\n${err}`);
     }
   }, [code, theme]);
 
@@ -109,19 +103,19 @@ export default function EditorPage({ initialContent, filePath, onBack }: EditorP
         htmlcontent: htmlExport,
         title: "Presentation",
       });
-      alert(`✅ PDF exported successfully:\n${result}`);
+      alert(`PDF exported successfully:\n${result}`);
     } catch (err) {
-      alert(`❌ Error exporting PDF:\n${err}`);
+      alert(`Error exporting PDF:\n${err}`);
     } finally {
       setIsExporting(false);
     }
   }, [htmlExport]);
 
-  // --- drag resize logic
   const startDrag = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
     setIsDragging(true);
     (e.currentTarget as HTMLDivElement).setPointerCapture(e.pointerId);
   }, []);
+
   const onPointerMove = useCallback(
     (e: React.PointerEvent<HTMLDivElement>) => {
       if (!isDragging || !containerRef.current) return;
@@ -132,9 +126,9 @@ export default function EditorPage({ initialContent, filePath, onBack }: EditorP
     },
     [isDragging]
   );
+
   const endDrag = useCallback(() => setIsDragging(false), []);
 
-  // --- auto refresh thumbnails
   useEffect(() => {
     if (tab !== "edit+thumbs") return;
     const delay = 800;
@@ -144,7 +138,6 @@ export default function EditorPage({ initialContent, filePath, onBack }: EditorP
 
   return (
     <div className="app">
-      {/* --- Overlay for PDF export progress */}
       {isExporting && (
         <div className="loading-overlay">
           <div className="loading-box">
@@ -154,7 +147,6 @@ export default function EditorPage({ initialContent, filePath, onBack }: EditorP
         </div>
       )}
 
-      {/* --- Export popup overlay */}
       {showExportPopup && (
         <div
           style={{
@@ -232,7 +224,6 @@ export default function EditorPage({ initialContent, filePath, onBack }: EditorP
         </div>
       )}
 
-      {/* --- Top bar */}
       <div className="topbar">
         <div className="left">
           <button onClick={onBack}>← Home</button> &nbsp;
@@ -275,7 +266,7 @@ export default function EditorPage({ initialContent, filePath, onBack }: EditorP
                 <option value="night">Night</option>
                 <option value="simple">Simple</option>
                 <option value="serif">Serif</option>
-                <option value="solarized">Solarized</option>
+                <option value="">Solarized</option>
               </select>
 
               <button onClick={handleSmartSave}>💾 Save</button>
@@ -285,7 +276,6 @@ export default function EditorPage({ initialContent, filePath, onBack }: EditorP
         </div>
       </div>
 
-      {/* --- Editor + thumbnails */}
       {tab === "edit+thumbs" && (
         <div
           className="split-container"
@@ -330,8 +320,10 @@ export default function EditorPage({ initialContent, filePath, onBack }: EditorP
                 onInsert={(snippet) => editorRef.current?.insertSnippet(snippet)}
               />
             </div>
+
             <div style={{ flex: 1, height: "100%" }}>
               <MonacoEditor
+                key={theme}         // FORZA REMOUNT AUTOMATICO DELL'EDITOR
                 ref={editorRef}
                 value={code}
                 onChange={setCode}
@@ -371,7 +363,6 @@ export default function EditorPage({ initialContent, filePath, onBack }: EditorP
         </div>
       )}
 
-      {/* --- Editor only */}
       {tab === "editor" && (
         <section
           className="pane editor-pane fullscreen"
@@ -402,8 +393,10 @@ export default function EditorPage({ initialContent, filePath, onBack }: EditorP
               onInsert={(snippet) => editorRef.current?.insertSnippet(snippet)}
             />
           </div>
+
           <div style={{ flex: 1, height: "100%", overflow: "hidden" }}>
             <MonacoEditor
+              key={theme}
               ref={editorRef}
               value={code}
               onChange={setCode}
@@ -413,7 +406,6 @@ export default function EditorPage({ initialContent, filePath, onBack }: EditorP
         </section>
       )}
 
-      {/* --- Preview only */}
       {tab === "preview" && (
         <section className="pane preview-pane fullscreen">
           <Preview code={debouncedCode} mode="preview" theme={theme} />
