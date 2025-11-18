@@ -1,45 +1,75 @@
 // src/core/previewHtml.ts
-export function buildPreviewHtmlForSlide(slideHtml: string, opts?: { title?: string }) {
-  const title = opts?.title ?? 'Preview';
-  // Carichiamo Reveal via CDN dentro l’iframe
-  // NOTE: per ambienti offline sostituisci i CDN con asset locali bundlati.
+// ----------------------------------------------------
+// Builds preview HTML for thumbnail iframes.
+// Includes Reveal.js via CDN and supports dynamic theme selection.
+// Removes decorative pseudo-elements that pollute thumbnails and DeckTape output.
+// ----------------------------------------------------
+
+import { parseFrontmatter } from "./frontmatter";
+
+export function buildPreviewHtmlForSlide(
+  slideHtml: string,
+  opts?: { title?: string; theme?: string }
+) {
+  const title = opts?.title ?? "Preview";
+
+  const fm = parseFrontmatter(slideHtml).data || {};
+  const finalTheme = fm.theme ?? opts?.theme ?? "black";
+
   return `<!doctype html>
 <html>
   <head>
     <meta charset="utf-8"/>
     <title>${escapeHtml(title)}</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+
     <link rel="preconnect" href="https://unpkg.com">
     <link rel="stylesheet" href="https://unpkg.com/reveal.js/dist/reveal.css">
-    <link rel="stylesheet" href="https://unpkg.com/reveal.js/dist/theme/black.css">
+    <link rel="stylesheet" href="https://unpkg.com/reveal.js/dist/theme/${finalTheme}.css" id="theme">
+
     <style>
       html, body { margin:0; padding:0; background:#111; }
       .reveal { width:100%; height:100%; }
-      /* 16:9 for miniature */
       .reveal .slides { aspect-ratio: 16 / 9; }
+
+      /* Remove decorative quotation marks from themes */
+      .reveal blockquote::before,
+      .reveal blockquote::after,
+      .reveal .slides::before,
+      .reveal .slides::after {
+        content: none !important;
+      }
     </style>
   </head>
+
   <body>
     <div class="reveal">
-      <div class="slides">${slideHtml || ''}</div>
+      <div class="slides">${slideHtml || ""}</div>
     </div>
+
     <script src="https://unpkg.com/reveal.js/dist/reveal.js"></script>
     <script>${PREVIEW_SMALL_JS}</script>
+
     <script>
-      // Inizializzazione Reveal al load
       (function init(){
-        // Garantiamo che Reveal sia presente
         if (!window.Reveal) return;
+
         function safeInit() {
           try {
-            Reveal.initialize({ hash:false, controls:false, progress:false, keyboard:false,
-              overview:false, touch:false, fragments:false, autoAnimate:false, autoSlide:false,
-              transition:'none', slideNumber:false, autoPlayMedia:false, minScale:0.0
+            Reveal.initialize({
+              hash:false, controls:false, progress:false, keyboard:false,
+              overview:false, touch:false, fragments:false, autoAnimate:false,
+              autoSlide:false, transition:'none', slideNumber:false,
+              autoPlayMedia:false, minScale:0.0
             });
-          } catch(e) { /* primo ciclo può fallire mentre monta DOM */ }
+          } catch(e) {}
         }
-        if (document.readyState === 'complete' || document.readyState === 'interactive') safeInit();
-        else document.addEventListener('DOMContentLoaded', safeInit);
+
+        if (document.readyState === 'complete' || document.readyState === 'interactive') {
+          safeInit();
+        } else {
+          document.addEventListener('DOMContentLoaded', safeInit);
+        }
       })();
     </script>
   </body>
@@ -47,13 +77,14 @@ export function buildPreviewHtmlForSlide(slideHtml: string, opts?: { title?: str
 }
 
 function escapeHtml(s: string) {
-  return s.replace(/[&<>"']/g, c =>
-    ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c] as string)
+  return s.replace(/[&<>"']/g, (c) =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c] as string)
   );
 }
 
-// Copia ridotta di preview-small.js da Moonslide, adattata a CDN.
-// Mantiene la logica: riceve 'moonslide:update' con HTML di <section> e rinfresca Reveal
+// ----------------------------------------------------
+// Lightweight reveal configuration for thumbnails
+// ----------------------------------------------------
 const PREVIEW_SMALL_JS = `
 var MOONSLIDE_ENV = 'preview-small';
 
@@ -92,7 +123,9 @@ function updatePreview(newSlides) {
   var parsed = createSlideContents(newSlides || '');
   removeAllChildren(slidesContainer);
   slidesContainer.appendChild(parsed);
-  performWithDisabledLayout(function() { try { Reveal.configure({}); } catch(e){} });
+  performWithDisabledLayout(function() {
+    try { Reveal.configure({}); } catch(e){}
+  });
   runAllPlugins();
   try { Reveal.configure({}); } catch(e){}
 }

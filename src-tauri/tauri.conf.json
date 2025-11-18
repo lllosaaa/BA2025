@@ -31,16 +31,19 @@
       "icons/128x128@2x.png",
       "icons/icon.icns",
       "icons/icon.ico"
+    ],
+    "resources": [
+      "../node_modules",
+      "node",
+      "chromium"
     ]
   },
   "plugins": {
-  "fs": null,
-  "dialog": null,
-  "opener": null,
-  "shell": {
-    "scope": ["node", "node_modules/decktape/decktape.js"]
+    "fs": null,
+    "dialog": null,
+    "opener": null,
+    "shell": {
+      "scope": ["node", "node_modules/decktape/decktape.js"]
+    }
   }
-}
-
-
 }

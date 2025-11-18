@@ -264,6 +264,19 @@
     tar-fs "^3.0.8"
     yargs "^17.7.2"
 
+"@puppeteer/browsers@2.10.13":
+  version "2.10.13"
+  resolved "https://registry.npmjs.org/@puppeteer/browsers/-/browsers-2.10.13.tgz"
+  integrity sha512-a9Ruw3j3qlnB5a/zHRTkruppynxqaeE4H9WNj5eYGRWqw0ZauZ23f4W2ARf3hghF5doozyD+CRtt7XSYuYRI/Q==
+  dependencies:
+    debug "^4.4.3"
+    extract-zip "^2.0.1"
+    progress "^2.0.3"
+    proxy-agent "^6.5.0"
+    semver "^7.7.3"
+    tar-fs "^3.1.1"
+    yargs "^17.7.2"
+
 "@rolldown/pluginutils@1.0.0-beta.27":
   version "1.0.0-beta.27"
   resolved "https://registry.npmjs.org/@rolldown/pluginutils/-/pluginutils-1.0.0-beta.27.tgz"
@@ -340,44 +353,44 @@
   resolved "https://registry.npmjs.org/@shikijs/vscode-textmate/-/vscode-textmate-10.0.2.tgz"
   integrity sha512-83yeghZ2xxin3Nj8z1NMd/NCuca+gsYXswywDy5bHvwlWL8tpTQmzGeUuHd9FC3E/SBEMvzJRwWEOz5gGes9Qg==
 
-"@tauri-apps/api@^2.8.0":
-  version "2.8.0"
-  resolved "https://registry.npmjs.org/@tauri-apps/api/-/api-2.8.0.tgz"
-  integrity sha512-ga7zdhbS2GXOMTIZRT0mYjKJtR9fivsXzsyq5U3vjDL0s6DTMwYRm0UHNjzTY5dh4+LSC68Sm/7WEiimbQNYlw==
+"@tauri-apps/api@^2.8.0", "@tauri-apps/api@2.9.0":
+  version "2.9.0"
+  resolved "https://registry.npmjs.org/@tauri-apps/api/-/api-2.9.0.tgz"
+  integrity sha512-qD5tMjh7utwBk9/5PrTA/aGr3i5QaJ/Mlt7p8NilQ45WgbifUNPyKWsA63iQ8YfQq6R8ajMapU+/Q8nMcPRLNw==
 
-"@tauri-apps/cli-darwin-x64@2.8.4":
-  version "2.8.4"
-  resolved "https://registry.npmjs.org/@tauri-apps/cli-darwin-x64/-/cli-darwin-x64-2.8.4.tgz"
-  integrity sha512-imb9PfSd/7G6VAO7v1bQ2A3ZH4NOCbhGJFLchxzepGcXf9NKkfun157JH9mko29K6sqAwuJ88qtzbKCbWJTH9g==
+"@tauri-apps/cli-darwin-x64@2.9.2":
+  version "2.9.2"
+  resolved "https://registry.npmjs.org/@tauri-apps/cli-darwin-x64/-/cli-darwin-x64-2.9.2.tgz"
+  integrity sha512-nHHIY33noUmMOyFwAJz0xQyrYIXU+bae8MNos4TGsTo491YWAF2uzr6iW+Bq0N530xDcbe7EyRvDHgK43RmmVw==
 
-"@tauri-apps/cli@^2":
-  version "2.8.4"
-  resolved "https://registry.npmjs.org/@tauri-apps/cli/-/cli-2.8.4.tgz"
-  integrity sha512-ejUZBzuQRcjFV+v/gdj/DcbyX/6T4unZQjMSBZwLzP/CymEjKcc2+Fc8xTORThebHDUvqoXMdsCZt8r+hyN15g==
+"@tauri-apps/cli@2.9.2":
+  version "2.9.2"
+  resolved "https://registry.npmjs.org/@tauri-apps/cli/-/cli-2.9.2.tgz"
+  integrity sha512-aGzdVgxQW6WQ7e5nydPZ/30u8HvltHjO3Ytzf1wOxX1N5Yj2TsjKWRb/AWJlB95Huml3k3c/b6s0ijAvlSo9xw==
   optionalDependencies:
-    "@tauri-apps/cli-darwin-arm64" "2.8.4"
-    "@tauri-apps/cli-darwin-x64" "2.8.4"
-    "@tauri-apps/cli-linux-arm-gnueabihf" "2.8.4"
-    "@tauri-apps/cli-linux-arm64-gnu" "2.8.4"
-    "@tauri-apps/cli-linux-arm64-musl" "2.8.4"
-    "@tauri-apps/cli-linux-riscv64-gnu" "2.8.4"
-    "@tauri-apps/cli-linux-x64-gnu" "2.8.4"
-    "@tauri-apps/cli-linux-x64-musl" "2.8.4"
-    "@tauri-apps/cli-win32-arm64-msvc" "2.8.4"
-    "@tauri-apps/cli-win32-ia32-msvc" "2.8.4"
-    "@tauri-apps/cli-win32-x64-msvc" "2.8.4"
+    "@tauri-apps/cli-darwin-arm64" "2.9.2"
+    "@tauri-apps/cli-darwin-x64" "2.9.2"
+    "@tauri-apps/cli-linux-arm-gnueabihf" "2.9.2"
+    "@tauri-apps/cli-linux-arm64-gnu" "2.9.2"
+    "@tauri-apps/cli-linux-arm64-musl" "2.9.2"
+    "@tauri-apps/cli-linux-riscv64-gnu" "2.9.2"
+    "@tauri-apps/cli-linux-x64-gnu" "2.9.2"
+    "@tauri-apps/cli-linux-x64-musl" "2.9.2"
+    "@tauri-apps/cli-win32-arm64-msvc" "2.9.2"
+    "@tauri-apps/cli-win32-ia32-msvc" "2.9.2"
+    "@tauri-apps/cli-win32-x64-msvc" "2.9.2"
 
-"@tauri-apps/plugin-dialog@^2.4.0":
-  version "2.4.0"
-  resolved "https://registry.npmjs.org/@tauri-apps/plugin-dialog/-/plugin-dialog-2.4.0.tgz"
-  integrity sha512-OvXkrEBfWwtd8tzVCEXIvRfNEX87qs2jv6SqmVPiHcJjBhSF/GUvjqUNIDmKByb5N8nvDqVUM7+g1sXwdC/S9w==
+"@tauri-apps/plugin-dialog@2.4.2":
+  version "2.4.2"
+  resolved "https://registry.npmjs.org/@tauri-apps/plugin-dialog/-/plugin-dialog-2.4.2.tgz"
+  integrity sha512-lNIn5CZuw8WZOn8zHzmFmDSzg5zfohWoa3mdULP0YFh/VogVdMVWZPcWSHlydsiJhRQYaTNSYKN7RmZKE2lCYQ==
   dependencies:
     "@tauri-apps/api" "^2.8.0"
 
-"@tauri-apps/plugin-fs@^2.4.2":
-  version "2.4.2"
-  resolved "https://registry.npmjs.org/@tauri-apps/plugin-fs/-/plugin-fs-2.4.2.tgz"
-  integrity sha512-YGhmYuTgXGsi6AjoV+5mh2NvicgWBfVJHHheuck6oHD+HC9bVWPaHvCP0/Aw4pHDejwrvT8hE3+zZAaWf+hrig==
+"@tauri-apps/plugin-fs@2.4.4":
+  version "2.4.4"
+  resolved "https://registry.npmjs.org/@tauri-apps/plugin-fs/-/plugin-fs-2.4.4.tgz"
+  integrity sha512-MTorXxIRmOnOPT1jZ3w96vjSuScER38ryXY88vl5F0uiKdnvTKKTtaEjTEo8uPbl4e3gnUtfsDVwC7h77GQLvQ==
   dependencies:
     "@tauri-apps/api" "^2.8.0"
 
@@ -444,6 +457,11 @@
   integrity sha512-WPs+bbQw5aCj+x6laNGWLH3wviHtoCv/P3+otBhbOhJgG8qtpdAMlTCxLtsTWA7LH1Oh/bFCHsBn0TPS5m30EQ==
   dependencies:
     "@types/unist" "*"
+
+"@types/js-yaml@^4.0.9":
+  version "4.0.9"
+  resolved "https://registry.npmjs.org/@types/js-yaml/-/js-yaml-4.0.9.tgz"
+  integrity sha512-k4MGaQl5TGo/iipqb2UDG2UwjXziSWkh0uysQelTlJpX1qGlpUZYm8PnO4DxG1qBomtJUdYJ6qR6xdIah10JLg==
 
 "@types/mdast@^4.0.0":
   version "4.0.4"
@@ -692,6 +710,14 @@ character-reference-invalid@^2.0.0:
   resolved "https://registry.npmjs.org/character-reference-invalid/-/character-reference-invalid-2.0.1.tgz"
   integrity sha512-iBZ4F4wRbyORVsu0jPV7gXkOsGYjGHPmAyv+HiHG8gi5PtC9KI2j1+v8/tlibRvjoWX027ypmG/n0HtO5t7unw==
 
+chromium-bidi@10.5.1:
+  version "10.5.1"
+  resolved "https://registry.npmjs.org/chromium-bidi/-/chromium-bidi-10.5.1.tgz"
+  integrity sha512-rlj6OyhKhVTnk4aENcUme3Jl9h+cq4oXu4AzBcvr8RMmT6BR4a3zSNT9dbIfXr9/BS6ibzRyDhowuw4n2GgzsQ==
+  dependencies:
+    mitt "^3.0.1"
+    zod "^3.24.1"
+
 chromium-bidi@3.0.0:
   version "3.0.0"
   resolved "https://registry.npmjs.org/chromium-bidi/-/chromium-bidi-3.0.0.tgz"
@@ -756,7 +782,7 @@ data-uri-to-buffer@^6.0.2:
   resolved "https://registry.npmjs.org/data-uri-to-buffer/-/data-uri-to-buffer-6.0.2.tgz"
   integrity sha512-7hvf7/GW8e86rW0ptuwS3OcBGDjIi6SZva7hCyWC0yYry2cOPmLIjXAUHI6DK2HsnwJd9ifmt57i8eV2n4YNpw==
 
-debug@^4.0.0, debug@^4.1.0, debug@^4.1.1, debug@^4.3.1, debug@^4.3.4, debug@^4.4.0, debug@4:
+debug@^4.0.0, debug@^4.1.0, debug@^4.1.1, debug@^4.3.1, debug@^4.3.4, debug@^4.4.0, debug@^4.4.3, debug@4:
   version "4.4.3"
   resolved "https://registry.npmjs.org/debug/-/debug-4.4.3.tgz"
   integrity sha512-RGwwWnwQvkVfavKVt22FGLw+xYSdzARwm0ru6DhTVA3umU5hZc28V3kO4stgYryrTlLpuvgI9GiijltAjNbcqA==
@@ -807,6 +833,11 @@ devtools-protocol@*, devtools-protocol@0.0.1425554:
   version "0.0.1425554"
   resolved "https://registry.npmjs.org/devtools-protocol/-/devtools-protocol-0.0.1425554.tgz"
   integrity sha512-uRfxR6Nlzdzt0ihVIkV+sLztKgs7rgquY/Mhcv1YNCWDh5IZgl5mnn2aeEnW5stYTE0wwiF4RYVz8eMEpV1SEw==
+
+devtools-protocol@0.0.1521046:
+  version "0.0.1521046"
+  resolved "https://registry.npmjs.org/devtools-protocol/-/devtools-protocol-0.0.1521046.tgz"
+  integrity sha512-vhE6eymDQSKWUXwwA37NtTTVEzjtGVfDr3pRbsWEQ5onH/Snp2c+2xZHWJJawG/0hCCJLRGt4xVtEVUVILol4w==
 
 electron-to-chromium@^1.5.227:
   version "1.5.230"
@@ -1218,9 +1249,9 @@ js-tokens@^4.0.0:
   integrity sha512-RdJUflcE3cUzKiMqQgsCu06FPu9UdIJO0beYbPhHN4k6apgJtifcoCtT9bcxOpYBtpD2kCM6Sbzg4CausW/PKQ==
 
 js-yaml@^4.1.0:
-  version "4.1.0"
-  resolved "https://registry.npmjs.org/js-yaml/-/js-yaml-4.1.0.tgz"
-  integrity sha512-wpxZs9NoxZaJESJGIZTyDEaYpl0FKSA+FB9aJiyemKhMwkxQg63h4T1KJgUGHpTqPDNRcmmYLugrRjJlBtWvRA==
+  version "4.1.1"
+  resolved "https://registry.npmjs.org/js-yaml/-/js-yaml-4.1.1.tgz"
+  integrity sha512-qQKT4zQxXl8lLwBtHMWwaTcGfFOZviOJet3Oy/xmGk2gZH677CJM9EvtfdSkgWcATZhj/55JZ0rmy3myCT5lsA==
   dependencies:
     argparse "^2.0.1"
 
@@ -1861,6 +1892,19 @@ pump@^3.0.0:
     end-of-stream "^1.1.0"
     once "^1.3.1"
 
+puppeteer-core@24.29.1:
+  version "24.29.1"
+  resolved "https://registry.npmjs.org/puppeteer-core/-/puppeteer-core-24.29.1.tgz"
+  integrity sha512-ErJ9qKCK+bdLvBa7QVSQTBSPm8KZbl1yC/WvhrZ0ut27hDf2QBzjDsn1IukzE1i1KtZ7NYGETOV4W1beoo9izA==
+  dependencies:
+    "@puppeteer/browsers" "2.10.13"
+    chromium-bidi "10.5.1"
+    debug "^4.4.3"
+    devtools-protocol "0.0.1521046"
+    typed-query-selector "^2.12.0"
+    webdriver-bidi-protocol "0.3.8"
+    ws "^8.18.3"
+
 puppeteer-core@24.6.1:
   version "24.6.1"
   resolved "https://registry.npmjs.org/puppeteer-core/-/puppeteer-core-24.6.1.tgz"
@@ -1872,6 +1916,18 @@ puppeteer-core@24.6.1:
     devtools-protocol "0.0.1425554"
     typed-query-selector "^2.12.0"
     ws "^8.18.1"
+
+puppeteer@^24.29.1:
+  version "24.29.1"
+  resolved "https://registry.npmjs.org/puppeteer/-/puppeteer-24.29.1.tgz"
+  integrity sha512-pX05JV1mMP+1N0vP3I4DOVwjMdpihv2LxQTtSfw6CUm5F0ZFLUFE/LSZ4yUWHYaM3C11Hdu+sgn7uY7teq5MYw==
+  dependencies:
+    "@puppeteer/browsers" "2.10.13"
+    chromium-bidi "10.5.1"
+    cosmiconfig "^9.0.0"
+    devtools-protocol "0.0.1521046"
+    puppeteer-core "24.29.1"
+    typed-query-selector "^2.12.0"
 
 puppeteer@24.6.1:
   version "24.6.1"
@@ -2077,6 +2133,11 @@ semver@^7.7.1:
   resolved "https://registry.npmjs.org/semver/-/semver-7.7.3.tgz"
   integrity sha512-SdsKMrI9TdgjdweUSR9MweHA4EJ8YxHn8DFaDisvhVlUOe4BF1tLD7GAj0lIqWVl+dPb/rExr0Btby5loQm20Q==
 
+semver@^7.7.3:
+  version "7.7.3"
+  resolved "https://registry.npmjs.org/semver/-/semver-7.7.3.tgz"
+  integrity sha512-SdsKMrI9TdgjdweUSR9MweHA4EJ8YxHn8DFaDisvhVlUOe4BF1tLD7GAj0lIqWVl+dPb/rExr0Btby5loQm20Q==
+
 shiki@^3.13.0, shiki@3.13.0:
   version "3.13.0"
   resolved "https://registry.npmjs.org/shiki/-/shiki-3.13.0.tgz"
@@ -2180,7 +2241,7 @@ style-to-object@1.0.9:
   dependencies:
     inline-style-parser "0.2.4"
 
-tar-fs@^3.0.8:
+tar-fs@^3.0.8, tar-fs@^3.1.1:
   version "3.1.1"
   resolved "https://registry.npmjs.org/tar-fs/-/tar-fs-3.1.1.tgz"
   integrity sha512-LZA0oaPOc2fVo82Txf3gw+AkEd38szODlptMYejQUhndHMLQ9M059uXR+AfS7DNo0NpINvSqDsvyaCrBVkptWg==
@@ -2351,6 +2412,11 @@ vfile@^6.0.0:
   optionalDependencies:
     fsevents "~2.3.3"
 
+webdriver-bidi-protocol@0.3.8:
+  version "0.3.8"
+  resolved "https://registry.npmjs.org/webdriver-bidi-protocol/-/webdriver-bidi-protocol-0.3.8.tgz"
+  integrity sha512-21Yi2GhGntMc671vNBCjiAeEVknXjVRoyu+k+9xOMShu+ZQfpGQwnBqbNz/Sv4GXZ6JmutlPAi2nIJcrymAWuQ==
+
 wrap-ansi@^7.0.0:
   version "7.0.0"
   resolved "https://registry.npmjs.org/wrap-ansi/-/wrap-ansi-7.0.0.tgz"
@@ -2365,7 +2431,7 @@ wrappy@1:
   resolved "https://registry.npmjs.org/wrappy/-/wrappy-1.0.2.tgz"
   integrity sha512-l4Sp/DRseor9wL6EvV2+TuQn63dMkPjZ/sp9XkghTEbV9KlPS1xUsZ3u7/IQO4wxtcFB4bgpQPRcR3QCvezPcQ==
 
-ws@^8.18.1:
+ws@^8.18.1, ws@^8.18.3:
   version "8.18.3"
   resolved "https://registry.npmjs.org/ws/-/ws-8.18.3.tgz"
   integrity sha512-PEIGCY5tSlUt50cqyMXfCzX+oOPqN0vuGqWzbcJ2xvnkzkq46oOpz7dQaTDBdfICb4N14+GARUDw2XV2N4tvzg==

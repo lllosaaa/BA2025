@@ -10,6 +10,9 @@ import HomePage from "./pages/HomePage";
 import EditorPage from "./pages/EditorPage";
 import { invoke } from "@tauri-apps/api/core";
 
+// 🔥 NEW: import default frontmatter generator
+import { generateNewPresentation } from "./core/newPresentation";
+
 export default function App() {
   const [route, setRoute] = useState<"home" | "editor">("home");
   const [project, setProject] = useState<{ path?: string; content: string }>({
@@ -21,7 +24,6 @@ export default function App() {
   useEffect(() => {
     (async () => {
       try {
-        // Example payload with one recent file entry
         const payload = JSON.stringify([
           {
             path: "/Users/mattia/Desktop/presentazione_test.md",
@@ -30,7 +32,9 @@ export default function App() {
         ]);
 
         console.log("🚀 Invoking Rust command: write_recent_json");
-        const result = await invoke<string>("write_recent_json", { content: payload });
+        const result = await invoke<string>("write_recent_json", {
+          content: payload,
+        });
         console.log("🧩 Rust response:", result);
       } catch (err) {
         console.error("❌ Failed to invoke write_recent_json:", err);
@@ -62,17 +66,9 @@ export default function App() {
     return (
       <HomePage
         onNew={() => {
+          // 🔥 UPDATED: nuova presentazione con frontmatter automatico
           setProject({
-            content: `# Presentation
-## Slide 1
-
-Content for the first slide.
-
----
-# Second page
-## Slide 2
-
-More content for the second slide.`,
+            content: generateNewPresentation(),
           });
           setRoute("editor");
         }}
@@ -84,6 +80,7 @@ More content for the second slide.`,
     );
   }
 
+  // EditorPage now includes theme + export HTML system
   return (
     <EditorPage
       initialContent={project.content}
