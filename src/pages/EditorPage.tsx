@@ -3,7 +3,7 @@
 // Editor page for:
 //  - Editing slides.md
 //  - Live Reveal.js preview
-//  - Export HTML / PDF
+//  - Export HTML / PDF (default path = project folder)
 //  - InsertToolbar support
 // ----------------------------------------------------
 
@@ -62,6 +62,9 @@ export default function EditorPage({ initialContent, projectInfo, onBack }: Edit
     [debouncedCode, theme]
   );
 
+  const frontmatter = parseFrontmatter(code).data;
+  const fmTitle = frontmatter.title?.trim() || "Presentation";
+
   function handleThemeChange(newTheme: string) {
     setTheme(newTheme);
     setCode((prev) => updateFrontmatterKey(prev, "theme", newTheme));
@@ -76,31 +79,43 @@ export default function EditorPage({ initialContent, projectInfo, onBack }: Edit
     }
   }, [code, projectInfo]);
 
+  // ----------------------------------------------------
+  // EXPORT HTML
+  // ----------------------------------------------------
   const handleExportHtml = useCallback(async () => {
     try {
       setShowExportPopup(false);
-      await exportHtmlDialog(code, "Presentation", theme);
+      await exportHtmlDialog(code, fmTitle, theme, projectInfo.projectDir);
     } catch (err) {
       alert(`Error exporting HTML:\n${err}`);
     }
-  }, [code, theme]);
+  }, [code, theme, fmTitle, projectInfo.projectDir]);
 
+  // ----------------------------------------------------
+  // EXPORT PDF
+  // ----------------------------------------------------
   const handleExportPdf = useCallback(async () => {
     try {
       setShowExportPopup(false);
       setIsExporting(true);
+
       const result = await invoke<string>("export_pdf", {
         htmlcontent: htmlExport,
-        title: "Presentation",
+        title: fmTitle,
+        projectDir: projectInfo.projectDir,
       });
+
       alert(`PDF exported successfully:\n${result}`);
     } catch (err) {
       alert(`Error exporting PDF:\n${err}`);
     } finally {
       setIsExporting(false);
     }
-  }, [htmlExport]);
+  }, [htmlExport, fmTitle, projectInfo.projectDir]);
 
+  // ----------------------------------------------------
+  // SPLITTER DRAG
+  // ----------------------------------------------------
   const startDrag = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
     setIsDragging(true);
     (e.currentTarget as HTMLDivElement).setPointerCapture(e.pointerId);
@@ -126,6 +141,9 @@ export default function EditorPage({ initialContent, projectInfo, onBack }: Edit
     return () => clearTimeout(timer);
   }, [debouncedCode, tab]);
 
+  // ----------------------------------------------------
+  // RENDER UI
+  // ----------------------------------------------------
   return (
     <div className="app">
       {isExporting && (
@@ -170,6 +188,7 @@ export default function EditorPage({ initialContent, projectInfo, onBack }: Edit
           >
             <h2 style={{ fontSize: "1.25rem", fontWeight: 600 }}>Export Presentation</h2>
             <p style={{ color: "#ccc", marginBottom: "0.5rem" }}>Choose the format:</p>
+
             <div style={{ display: "flex", gap: "1rem" }}>
               <button
                 onClick={handleExportHtml}
@@ -184,6 +203,7 @@ export default function EditorPage({ initialContent, projectInfo, onBack }: Edit
               >
                 Export as HTML
               </button>
+
               <button
                 onClick={handleExportPdf}
                 style={{
@@ -198,6 +218,7 @@ export default function EditorPage({ initialContent, projectInfo, onBack }: Edit
                 Export as PDF
               </button>
             </div>
+
             <button
               onClick={() => setShowExportPopup(false)}
               style={{
@@ -398,7 +419,11 @@ export default function EditorPage({ initialContent, projectInfo, onBack }: Edit
 
       {tab === "preview" && (
         <section className="pane preview-pane fullscreen">
-          <Preview code={debouncedCode} mode="preview" theme={theme} />
+          <Preview
+            code={debouncedCode}
+            mode="preview"
+            theme={theme}
+          />
         </section>
       )}
     </div>

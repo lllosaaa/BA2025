@@ -1,6 +1,7 @@
 // src/core/exportHtml.ts
 // ----------------------------------------------------
 // Builds and exports a standalone HTML presentation using Reveal.js.
+// Now supports projectDir as default export location.
 // ----------------------------------------------------
 
 import { toSlidesHtml } from "./markdown";
@@ -9,8 +10,7 @@ import { writeTextFile } from "@tauri-apps/plugin-fs";
 import { parseFrontmatter } from "./frontmatter";
 
 /**
- * Build a standalone HTML presentation from Markdown.
- * Frontmatter (title/theme) overrides the function parameters when present.
+ * Build full standalone HTML for export.
  */
 export function buildExportHtml(markdown: string, title: string, theme: string): string {
   const parsed = parseFrontmatter(markdown);
@@ -47,7 +47,6 @@ export function buildExportHtml(markdown: string, title: string, theme: string):
       height: 100%;
     }
 
-    /* Fix PDF quotes bug without breaking Reveal.js */
     .reveal blockquote::before,
     .reveal blockquote::after {
       content: none !important;
@@ -73,7 +72,6 @@ export function buildExportHtml(markdown: string, title: string, theme: string):
       progress: true
     });
 
-    // Ensures all slides are rendered correctly
     document.addEventListener("DOMContentLoaded", () => {
       requestAnimationFrame(() => {
         try {
@@ -91,9 +89,14 @@ export function buildExportHtml(markdown: string, title: string, theme: string):
 }
 
 /**
- * Export the presentation to a standalone HTML file.
+ * Export HTML file to projectDir by default.
  */
-export async function exportHtml(markdown: string, title: string, theme: string) {
+export async function exportHtml(
+  markdown: string,
+  title: string,
+  theme: string,
+  projectDir: string
+) {
   try {
     const fm = parseFrontmatter(markdown).data || {};
     const suggestedName = fm.title?.trim()
@@ -101,28 +104,26 @@ export async function exportHtml(markdown: string, title: string, theme: string)
       : `${title}.html`;
 
     const filePath = await save({
-      defaultPath: suggestedName,
+      defaultPath: `${projectDir}/${suggestedName}`,
+      title: "Export HTML Presentation",
       filters: [
-        {
-          name: "HTML files",
-          extensions: ["html"],
-        },
+        { name: "HTML files", extensions: ["html"] },
+        { name: "All files", extensions: ["*"] },
       ],
     });
 
     if (!filePath) {
       console.log("Export cancelled by user");
-      return;
+      return null;
     }
 
     const htmlContent = buildExportHtml(markdown, title, theme);
     await writeTextFile(filePath, htmlContent);
 
     console.log(`HTML exported to: ${filePath}`);
-
-    // Open the exported file
-    await open(filePath);
+    return filePath;
   } catch (err) {
     console.error("Error exporting HTML:", err);
+    return null;
   }
 }
