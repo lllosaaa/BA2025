@@ -1,7 +1,7 @@
 // src/components/PreviewThumbnails.tsx
 // ----------------------------------------------------
 // Thumbnail list rendering each slide with its own iframe.
-// Frontmatter is stripped before generating slide HTML.
+// Fully compatible with markdownEngine.ts (async).
 // ----------------------------------------------------
 
 import {
@@ -10,10 +10,11 @@ import {
   useMemo,
   useRef,
   useState,
+  useEffect,
 } from "react";
 import PreviewThumbnail from "./PreviewThumbnail";
 import { buildPreviewHtml } from "../core/htmlBuilder";
-import { toSlidesHtml } from "../core/markdown";
+import { markdownToSlidesHtml } from "../core/markdownEngine";
 import { parseFrontmatter } from "../core/frontmatter";
 
 export type PreviewThumbnailsRef = { scrollToSlide: (i: number) => void };
@@ -21,18 +22,38 @@ export type PreviewThumbnailsRef = { scrollToSlide: (i: number) => void };
 export default forwardRef<
   PreviewThumbnailsRef,
   { code: string; title?: string; forceReloadKey?: number; theme?: string }
->((props, ref) => {
+>(function PreviewThumbnails(props, ref) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [selected, setSelected] = useState(0);
 
-  // remove frontmatter before split
+  // Extract Markdown without frontmatter
   const clean = useMemo(
     () => parseFrontmatter(props.code).content,
     [props.code]
   );
 
-  const slidesHtml = useMemo(() => toSlidesHtml(clean), [clean]);
+  // Async slides HTML generation
+  const [slidesHtml, setSlidesHtml] = useState<string[]>([]);
 
+  useEffect(() => {
+    let cancelled = false;
+
+    async function run() {
+      try {
+        const result = await markdownToSlidesHtml(clean);
+        if (!cancelled) setSlidesHtml(result);
+      } catch (e) {
+        console.error("Thumbnail markdown parse error:", e);
+      }
+    }
+
+    run();
+    return () => {
+      cancelled = true;
+    };
+  }, [clean]);
+
+  // Expose scrollToSlide() to parent
   useImperativeHandle(ref, () => ({
     scrollToSlide(i: number) {
       const el = containerRef.current?.querySelector(`[data-slide="${i}"]`);

@@ -7,7 +7,7 @@
 //  - InsertToolbar
 // ----------------------------------------------------
 
-import { useState, useCallback, useRef, useMemo, useEffect } from "react";
+import { useState, useCallback, useRef, useEffect } from "react";
 import PreviewThumbnails, { PreviewThumbnailsRef } from "../components/PreviewThumbnails";
 import Preview from "../components/Preview";
 import { buildExportHtml, exportHtml as exportHtmlDialog } from "../core/exportHtml";
@@ -66,16 +66,34 @@ export default function EditorPage({ initialContent, projectInfo, onBack }: Edit
 
   const debouncedCode = useDebouncedValue(code, 300);
 
-  const htmlExport = useMemo(
-    () => buildExportHtml(debouncedCode, "Presentation", theme),
-    [debouncedCode, theme]
-  );
-
   const frontmatter = parseFrontmatter(code).data;
   const fmTitle = frontmatter.title?.trim() || "Presentation";
 
   // ----------------------------------------------------
-  // Theme change → update frontmatter automatically
+  // FIX #1 — async export HTML handled properly (string output)
+  // ----------------------------------------------------
+  const [htmlExport, setHtmlExport] = useState<string>("");
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function build() {
+      try {
+        const html = await buildExportHtml(debouncedCode, fmTitle, theme);
+        if (!cancelled) setHtmlExport(html);
+      } catch (err) {
+        console.error("Error building export HTML:", err);
+      }
+    }
+
+    build();
+    return () => {
+      cancelled = true;
+    };
+  }, [debouncedCode, fmTitle, theme]);
+
+  // ----------------------------------------------------
+  // Theme change → update the markdown's frontmatter
   // ----------------------------------------------------
   function handleThemeChange(newTheme: string) {
     setTheme(newTheme);
@@ -114,11 +132,17 @@ export default function EditorPage({ initialContent, projectInfo, onBack }: Edit
       setShowExportPopup(false);
       setIsExporting(true);
 
+      if (!htmlExport || typeof htmlExport !== "string") {
+        alert("Internal error: export HTML was not generated.");
+        return;
+      }
+
       const result = await invoke<string>("export_pdf", {
-        htmlcontent: htmlExport,
-        title: fmTitle,
-        projectDir: projectInfo.projectDir,
-      });
+       htmlcontent: htmlExport,
+       title: fmTitle,
+      projectDir: projectInfo.projectDir,   
+    });
+
 
       alert(`PDF exported successfully:\n${result}`);
     } catch (err) {
@@ -252,46 +276,43 @@ export default function EditorPage({ initialContent, projectInfo, onBack }: Edit
         </div>
       )}
 
+      {/* TOP BAR */}
+      {tab !== "preview" && (
+        <div className="topbar">
+          <div className="left">
+            <button onClick={onBack}>← Home</button> &nbsp;
+            <strong>{projectInfo.projectDir.split("/").pop()}</strong>
+          </div>
 
-      {/* TOP BAR — hidden in preview */}
-    {tab !== "preview" && (
-      <div className="topbar">
-        <div className="left">
-          <button onClick={onBack}>← Home</button> &nbsp;
-          <strong>{projectInfo.projectDir.split("/").pop()}</strong>
+          <div className="center">
+            <button className={tab === "edit+thumbs" ? "active" : ""} onClick={() => setTab("edit+thumbs")}>
+              Editor + Thumbnails
+            </button>
+            <button className={tab === "editor" ? "active" : ""} onClick={() => setTab("editor")}>
+              Editor
+            </button>
+            <button className={"preview"} onClick={() => setTab("preview")}>
+              Preview
+            </button>
+          </div>
+
+          <div className="right">
+            <label htmlFor="themeSelect">Theme:</label>
+            <select id="themeSelect" value={theme} onChange={(e) => handleThemeChange(e.target.value)}>
+              <option value="black">Black</option>
+              <option value="white">White</option>
+              <option value="moon">Moon</option>
+              <option value="night">Night</option>
+              <option value="simple">Simple</option>
+              <option value="serif">Serif</option>
+              <option value="solarized">Solarized</option>
+            </select>
+
+            <button onClick={handleSmartSave}>Save</button>
+            <button onClick={() => setShowExportPopup(true)}>Export…</button>
+          </div>
         </div>
-
-        <div className="center">
-          <button className={tab === "edit+thumbs" ? "active" : ""} onClick={() => setTab("edit+thumbs")}>
-            Editor + Thumbnails
-          </button>
-          <button className={tab === "editor" ? "active" : ""} onClick={() => setTab("editor")}>
-            Editor
-          </button>
-          <button className={"preview"} onClick={() => setTab("preview")}>
-            Preview
-          </button>
-        </div>
-
-        <div className="right">
-          <label htmlFor="themeSelect">Theme:</label>
-          <select id="themeSelect" value={theme} onChange={(e) => handleThemeChange(e.target.value)}>
-            <option value="black">Black</option>
-            <option value="white">White</option>
-            <option value="moon">Moon</option>
-            <option value="night">Night</option>
-            <option value="simple">Simple</option>
-            <option value="serif">Serif</option>
-            <option value="solarized">Solarized</option>
-          </select>
-
-          <button onClick={handleSmartSave}>Save</button>
-          <button onClick={() => setShowExportPopup(true)}>Export…</button>
-        </div>
-      </div>
-    )}
-
-
+      )}
 
       {/* ----------------------------------------------- */}
       {/* TAB: EDITOR + THUMBNAILS */}
@@ -425,49 +446,48 @@ export default function EditorPage({ initialContent, projectInfo, onBack }: Edit
       {/* TAB: FULLSCREEN PREVIEW */}
       {/* ----------------------------------------------- */}
       {tab === "preview" && (
-      <div
-        style={{
-          position: "relative",
-          height: "100%",
-          width: "100%",
-          background: "#000",
-        }}
-      >
-        {/* BACK BUTTON */}
-        <button
-          onClick={() => setTab("edit+thumbs")}
+        <div
           style={{
-            position: "absolute",
-            top: 16,
-            left: 16,
-            zIndex: 9999,
-            padding: "8px 14px",
-            borderRadius: "6px",
-            background: "rgba(0,0,0,0.7)",
-            color: "white",
-            border: "1px solid #333",
-            cursor: "pointer",
-            fontSize: "0.9rem",
-            backdropFilter: "blur(4px)",
-          }}
-        >
-          ← Back
-        </button>
-
-        {/* FULLSCREEN PREVIEW */}
-        <section
-          className="pane preview-pane fullscreen"
-          style={{
+            position: "relative",
             height: "100%",
             width: "100%",
-            overflow: "hidden",
+            background: "#000",
           }}
         >
-          <Preview code={debouncedCode} mode="fullscreen" theme={theme} />
-        </section>
-      </div>
-    )}
+          {/* BACK BUTTON */}
+          <button
+            onClick={() => setTab("edit+thumbs")}
+            style={{
+              position: "absolute",
+              top: 16,
+              left: 16,
+              zIndex: 9999,
+              padding: "8px 14px",
+              borderRadius: "6px",
+              background: "rgba(0,0,0,0.7)",
+              color: "white",
+              border: "1px solid #333",
+              cursor: "pointer",
+              fontSize: "0.9rem",
+              backdropFilter: "blur(4px)",
+            }}
+          >
+            ← Back
+          </button>
 
+          {/* FULLSCREEN PREVIEW */}
+          <section
+            className="pane preview-pane fullscreen"
+            style={{
+              height: "100%",
+              width: "100%",
+              overflow: "hidden",
+            }}
+          >
+            <Preview code={debouncedCode} mode="fullscreen" theme={theme} />
+          </section>
+        </div>
+      )}
     </div>
   );
 }

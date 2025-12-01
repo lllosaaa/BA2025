@@ -6,7 +6,7 @@
 import { save } from "@tauri-apps/plugin-dialog";
 import { writeTextFile } from "@tauri-apps/plugin-fs";
 import { parseFrontmatter } from "./frontmatter";
-import { toSlidesHtml } from "./markdown";
+import { markdownToSlidesHtml } from "./markdownEngine";
 import { buildPresentationHtml } from "./htmlBuilder";
 
 export async function buildExportHtml(markdown: string, title: string, theme: string) {
@@ -16,7 +16,7 @@ export async function buildExportHtml(markdown: string, title: string, theme: st
   const finalTitle = fm.title ?? title;
   const finalTheme = fm.theme ?? theme;
 
-  const slidesHtml = (await toSlidesHtml(parsed.content)).join("\n");
+  const slidesHtml = (await markdownToSlidesHtml(parsed.content)).join("\n");
 
   return buildPresentationHtml(slidesHtml, {
     title: finalTitle,

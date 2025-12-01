@@ -1,15 +1,14 @@
 // src/components/Preview.tsx
 // ----------------------------------------------------
 // Live Reveal.js preview using unified buildPresentationHtml.
-// Fixes TypeScript errors, proper cleanups, strict props typing.
+// Fully compatible with new markdownEngine.ts
 // ----------------------------------------------------
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { parseFrontmatter } from "../core/frontmatter";
-import { markdownToHtml } from "../core/markdownPipeline";
+import { markdownToSlidesHtml } from "../core/markdownEngine";
 import { mdxSectionToHtml } from "../core/mdxRuntime";
 import { buildPresentationHtml } from "../core/htmlBuilder";
-
 
 import { readFile } from "@tauri-apps/plugin-fs";
 import { extname } from "@tauri-apps/api/path";
@@ -60,19 +59,13 @@ async function inlineImages(html: string, projectDir: string): Promise<string> {
   return output;
 }
 
+// ----------------------------------------------------
+// MDX detector
+// ----------------------------------------------------
 function looksLikeMdx(src: string) {
   const hasJSX = /<\/?[A-Z][A-Za-z0-9]*\b/.test(src);
   const jsxInsideFence = /```[\s\S]*<\/?[A-Z]/.test(src);
   return hasJSX && !jsxInsideFence;
-}
-
-function splitSlides(src: string): string[] {
-  if (!src) return [];
-  const norm = src.replace(/\r\n/g, "\n").replace(/\n-{2,}\n/g, "\n---\n");
-  return norm
-    .split(/\n\s*---+\s*\n/g)
-    .map((s) => s.trim())
-    .filter(Boolean);
 }
 
 // ----------------------------------------------------
@@ -87,7 +80,7 @@ export default function Preview({ code, mode, theme }: PreviewProps) {
   const isMDX = useMemo(() => looksLikeMdx(code), [code]);
 
   // ----------------------------------------------------
-  // Build unified HTML (slides + Reveal wrapper)
+  // Build HTML (slides + Reveal wrapper)
   // ----------------------------------------------------
   useEffect(() => {
     let cancelled = false;
@@ -99,21 +92,23 @@ export default function Preview({ code, mode, theme }: PreviewProps) {
       }
 
       const projectDir = (window as any).__TAURI_PROJECT_DIR__;
-      const sections = splitSlides(content);
 
       try {
         let rendered = "";
 
         if (isMDX) {
+          // MDX → HTML for each top-level section
+          const sections = content.split(/\n---+\n/g).map((s) => s.trim()).filter(Boolean);
           const chunks = await Promise.all(
             sections.map((sec) => mdxSectionToHtml(sec, {}))
           );
           rendered = chunks.map((c) => `<section>${c}</section>`).join("\n");
         } else {
-          const chunks = await Promise.all(
-            sections.map((p) => markdownToHtml(p))
-          );
-          rendered = chunks.map((c) => `<section>${c.html}</section>`).join("\n");
+          // NEW MARKDOWN ENGINE — complete pipeline:
+          const htmlSlides = await markdownToSlidesHtml(content);
+
+          // htmlSlides è già un array di <section>…</section>
+          rendered = htmlSlides.join("\n");
         }
 
         if (projectDir) {
@@ -135,32 +130,21 @@ export default function Preview({ code, mode, theme }: PreviewProps) {
     }
 
     build();
-
     return () => {
       cancelled = true;
     };
   }, [code, content, isMDX, effectiveTheme]);
 
   // ----------------------------------------------------
-  // Write into iframe
+  // Inject final HTML into iframe
   // ----------------------------------------------------
   useEffect(() => {
     const iframe = iframeRef.current;
     if (!iframe) return;
 
-    if (!iframeHtml.trim()) {
-      const doc = iframe.contentDocument;
-      if (doc) {
-        doc.open();
-        doc.write("<html><body style='background:#000'></body></html>");
-        doc.close();
-      }
-      return;
-    }
-
     const doc = iframe.contentDocument!;
     doc.open();
-    doc.write(iframeHtml);
+    doc.write(iframeHtml || "<html><body style='background:#000'></body></html>");
     doc.close();
   }, [iframeHtml]);
 
