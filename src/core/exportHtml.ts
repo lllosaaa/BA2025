@@ -9,14 +9,14 @@ import { parseFrontmatter } from "./frontmatter";
 import { toSlidesHtml } from "./markdown";
 import { buildPresentationHtml } from "./presentationHtml";
 
-export function buildExportHtml(markdown: string, title: string, theme: string) {
+export async function buildExportHtml(markdown: string, title: string, theme: string) {
   const parsed = parseFrontmatter(markdown);
   const fm = parsed.data || {};
 
   const finalTitle = fm.title ?? title;
   const finalTheme = fm.theme ?? theme;
 
-  const slidesHtml = toSlidesHtml(parsed.content).join("\n");
+  const slidesHtml = (await toSlidesHtml(parsed.content)).join("\n");
 
   return buildPresentationHtml(slidesHtml, {
     title: finalTitle,
@@ -40,7 +40,7 @@ export async function exportHtml(markdown: string, title: string, theme: string,
 
     if (!out) return null;
 
-    const html = buildExportHtml(markdown, title, theme);
+    const html = await buildExportHtml(markdown, title, theme);
     await writeTextFile(out, html);
 
     console.log("HTML exported:", out);

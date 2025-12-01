@@ -1,30 +1,30 @@
-/* -----------------------------------------------
-   TWO COLUMNS LAYOUT
------------------------------------------------- */
-section[data-layout="two-columns"] .slide-content.columns {
+/* ---------------------------------------------------
+   LAYOUT: Title + 2 Columns
+----------------------------------------------------- */
+
+.layout.title-2cols {
   display: flex;
-  flex-direction: row;
+  flex-direction: column;
   gap: 2rem;
 }
 
-section[data-layout="two-columns"] .column {
-  flex: 1;
-}
-
-/* -----------------------------------------------
-   TITLE + TWO COLUMNS LAYOUT
------------------------------------------------- */
-section[data-layout="title-columns"] .slide-title {
+.slide-title {
   text-align: center;
-  margin-bottom: 2rem;
+  font-size: 2.5rem;
+  margin-bottom: 1rem;
 }
 
-section[data-layout="title-columns"] .slide-content.columns {
-  display: flex;
-  flex-direction: row;
+.cols {
+  display: grid;
+}
+
+.cols-2 {
+  grid-template-columns: 1fr 1fr;
   gap: 2rem;
 }
 
-section[data-layout="title-columns"] .column {
-  flex: 1;
+.col {
+  background: rgba(255,255,255,0.04);
+  padding: 1rem;
+  border-radius: 8px;
 }

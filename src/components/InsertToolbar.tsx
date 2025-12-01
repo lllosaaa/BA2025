@@ -15,6 +15,7 @@ import {
   Image as ImageIcon,
   MessageSquare,
   Type,
+  Columns, // NEW ICON
 } from "lucide-react";
 
 import { open } from "@tauri-apps/plugin-dialog";
@@ -26,12 +27,22 @@ interface InsertToolbarProps {
   onInsert: (snippet: string) => void;
 }
 
+// NEW — LAYOUT SNIPPET (Title + Two Columns)
+const LAYOUT_TITLE_2COLS = `
+# Your Title
+
+*Column 1*
+Write here...
+
+*Column 2*
+Write here...
+
+---
+`;
+
 export default function InsertToolbar({ projectInfo, onInsert }: InsertToolbarProps) {
   // -----------------------------------------------------
   // Handle inserting an image:
-  // - opens native dialog
-  // - copies file into /images
-  // - inserts Markdown snippet
   // -----------------------------------------------------
   async function handleInsertImage() {
     try {
@@ -57,6 +68,9 @@ export default function InsertToolbar({ projectInfo, onInsert }: InsertToolbarPr
     }
   }
 
+  // -----------------------------------------------------
+  // Toolbar buttons (static snippets)
+  // -----------------------------------------------------
   const buttons = [
     {
       label: "New Slide (---)",
@@ -90,8 +104,20 @@ export default function InsertToolbar({ projectInfo, onInsert }: InsertToolbarPr
       icon: <Code2 size={18} />,
       snippet: "```\nconsole.log('Hello');\n```",
     },
+
+    // -----------------------------------------------------
+    // NEW LAYOUT BUTTON: Title + Two Columns
+    // -----------------------------------------------------
+    {
+      label: "Title + Two Columns",
+      icon: <Columns size={18} />,
+      snippet: LAYOUT_TITLE_2COLS,
+    },
   ];
 
+  // -----------------------------------------------------
+  // RENDER TOOLBAR
+  // -----------------------------------------------------
   return (
     <div
       style={{
@@ -140,8 +166,7 @@ export default function InsertToolbar({ projectInfo, onInsert }: InsertToolbarPr
 
               if (tooltip) {
                 tooltip.style.opacity = "1";
-                tooltip.style.transform =
-                  "translateY(-50%) translateX(4px)";
+                tooltip.style.transform = "translateY(-50%) translateX(4px)";
               }
               e.currentTarget.style.background = "#3a3d45";
             }}
@@ -152,8 +177,7 @@ export default function InsertToolbar({ projectInfo, onInsert }: InsertToolbarPr
 
               if (tooltip) {
                 tooltip.style.opacity = "0";
-                tooltip.style.transform =
-                  "translateY(-50%) translateX(0)";
+                tooltip.style.transform = "translateY(-50%) translateX(0)";
               }
               e.currentTarget.style.background = "#2b2e34";
             }}
@@ -176,7 +200,7 @@ export default function InsertToolbar({ projectInfo, onInsert }: InsertToolbarPr
         </div>
       ))}
 
-      {/* Insert image button */}
+      {/* Insert image */}
       <div style={{ position: "relative", overflow: "visible" }}>
         <div
           className="toolbar-tooltip"
@@ -210,8 +234,7 @@ export default function InsertToolbar({ projectInfo, onInsert }: InsertToolbarPr
 
             if (tooltip) {
               tooltip.style.opacity = "1";
-              tooltip.style.transform =
-                "translateY(-50%) translateX(4px)";
+              tooltip.style.transform = "translateY(-50%) translateX(4px)";
             }
             e.currentTarget.style.background = "#3a3d45";
           }}
@@ -222,8 +245,7 @@ export default function InsertToolbar({ projectInfo, onInsert }: InsertToolbarPr
 
             if (tooltip) {
               tooltip.style.opacity = "0";
-              tooltip.style.transform =
-                "translateY(-50%) translateX(0)";
+              tooltip.style.transform = "translateY(-50%) translateX(0)";
             }
             e.currentTarget.style.background = "#2b2e34";
           }}

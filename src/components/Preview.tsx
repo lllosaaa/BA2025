@@ -4,7 +4,7 @@
 // Fixes TypeScript errors, proper cleanups, strict props typing.
 // ----------------------------------------------------
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { parseFrontmatter } from "../core/frontmatter";
 import { markdownToHtml } from "../core/markdownPipeline";
 import { mdxSectionToHtml } from "../core/mdxRuntime";
