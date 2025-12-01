@@ -1,0 +1,30 @@
+/* -----------------------------------------------
+   TWO COLUMNS LAYOUT
+------------------------------------------------ */
+section[data-layout="two-columns"] .slide-content.columns {
+  display: flex;
+  flex-direction: row;
+  gap: 2rem;
+}
+
+section[data-layout="two-columns"] .column {
+  flex: 1;
+}
+
+/* -----------------------------------------------
+   TITLE + TWO COLUMNS LAYOUT
+------------------------------------------------ */
+section[data-layout="title-columns"] .slide-title {
+  text-align: center;
+  margin-bottom: 2rem;
+}
+
+section[data-layout="title-columns"] .slide-content.columns {
+  display: flex;
+  flex-direction: row;
+  gap: 2rem;
+}
+
+section[data-layout="title-columns"] .column {
+  flex: 1;
+}
