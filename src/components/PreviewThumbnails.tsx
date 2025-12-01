@@ -1,7 +1,6 @@
 // src/components/PreviewThumbnails.tsx
 // ----------------------------------------------------
-// Thumbnail list rendering each slide with its own iframe.
-// Fully compatible with markdownEngine.ts (async).
+// Thumbnail list rendering each slide using PreviewThumbnail.
 // ----------------------------------------------------
 
 import {
@@ -26,25 +25,19 @@ export default forwardRef<
   const containerRef = useRef<HTMLDivElement>(null);
   const [selected, setSelected] = useState(0);
 
-  // Extract Markdown without frontmatter
   const clean = useMemo(
     () => parseFrontmatter(props.code).content,
     [props.code]
   );
 
-  // Async slides HTML generation
   const [slidesHtml, setSlidesHtml] = useState<string[]>([]);
 
   useEffect(() => {
     let cancelled = false;
 
     async function run() {
-      try {
-        const result = await markdownToSlidesHtml(clean);
-        if (!cancelled) setSlidesHtml(result);
-      } catch (e) {
-        console.error("Thumbnail markdown parse error:", e);
-      }
+      const out = await markdownToSlidesHtml(clean);
+      if (!cancelled) setSlidesHtml(out);
     }
 
     run();
@@ -53,7 +46,6 @@ export default forwardRef<
     };
   }, [clean]);
 
-  // Expose scrollToSlide() to parent
   useImperativeHandle(ref, () => ({
     scrollToSlide(i: number) {
       const el = containerRef.current?.querySelector(`[data-slide="${i}"]`);
@@ -76,13 +68,7 @@ export default forwardRef<
             key={idx}
             data-slide={idx}
             className={`thumb-item ${active ? "active" : ""}`}
-            onClick={() => {
-              setSelected(idx);
-              const el = containerRef.current?.querySelector(
-                `[data-slide="${idx}"]`
-              );
-              el?.scrollIntoView({ block: "nearest", behavior: "smooth" });
-            }}
+            onClick={() => setSelected(idx)}
           >
             <span className="slide-number">{idx + 1}</span>
 
@@ -92,7 +78,6 @@ export default forwardRef<
                 previewDocHtml={previewDocHtml}
                 lastFullUpdate={props.forceReloadKey}
                 selected={active}
-                theme={props.theme}
               />
             </div>
           </button>
