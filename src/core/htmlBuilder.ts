@@ -1,20 +1,33 @@
-// src/core/previewHtml.ts
+// src/core/htmlBuilder.ts
 // ----------------------------------------------------
-// Builds preview HTML for thumbnail iframes.
-// Includes Reveal.js via CDN and supports dynamic theme selection.
-// Removes decorative pseudo-elements that pollute thumbnails and DeckTape output.
+// Unified builder for:
+//  - Full export HTML (standalone)
+//  - Preview HTML (thumbnails + live preview)
 // ----------------------------------------------------
 
 import { parseFrontmatter } from "./frontmatter";
 
-export function buildPreviewHtmlForSlide(
-  slideHtml: string,
-  opts?: { title?: string; theme?: string }
-) {
-  const title = opts?.title ?? "Preview";
+/**
+ * Escape unsafe HTML characters.
+ */
+export function escapeHtml(s: string): string {
+  return s.replace(/[&<>"']/g, (c) =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[
+      c
+    ] as string)
+  );
+}
 
-  const fm = parseFrontmatter(slideHtml).data || {};
-  const finalTheme = fm.theme ?? opts?.theme ?? "black";
+/**
+ * ----------------------------------------------------
+ *  Full Presentation HTML (used for export)
+ * ----------------------------------------------------
+ */
+export function buildPresentationHtml(
+  slidesHtml: string,
+  opts: { title: string; theme: string; transition: string }
+) {
+  const { title, theme, transition } = opts;
 
   return `<!doctype html>
 <html>
@@ -23,9 +36,61 @@ export function buildPreviewHtmlForSlide(
     <title>${escapeHtml(title)}</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 
-    <link rel="preconnect" href="https://unpkg.com">
     <link rel="stylesheet" href="https://unpkg.com/reveal.js/dist/reveal.css">
-    <link rel="stylesheet" href="https://unpkg.com/reveal.js/dist/theme/${finalTheme}.css" id="theme">
+    <link rel="stylesheet" href="https://unpkg.com/reveal.js/dist/theme/${theme}.css">
+
+    <style>
+      /* Remove decorative pseudo-elements */
+      .reveal blockquote::before,
+      .reveal blockquote::after,
+      .reveal .slides::before,
+      .reveal .slides::after {
+        content: none !important;
+      }
+    </style>
+  </head>
+
+  <body>
+    <div class="reveal">
+      <div class="slides">
+        ${slidesHtml}
+      </div>
+    </div>
+
+    <script src="https://unpkg.com/reveal.js/dist/reveal.js"></script>
+    <script>
+      Reveal.initialize({
+        hash: true,
+        transition: "${transition}"
+      });
+    </script>
+  </body>
+</html>`;
+}
+
+/**
+ * ----------------------------------------------------
+ *  Preview HTML for thumbnail / live preview
+ * ----------------------------------------------------
+ */
+export function buildPreviewHtml(
+  slideHtml: string,
+  opts?: { title?: string; theme?: string }
+) {
+  const title = opts?.title ?? "Preview";
+
+  const fm = parseFrontmatter(slideHtml).data || {};
+  const theme = fm.theme ?? opts?.theme ?? "black";
+
+  return `<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8"/>
+    <title>${escapeHtml(title)}</title>
+    <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+
+    <link rel="stylesheet" href="https://unpkg.com/reveal.js/dist/reveal.css">
+    <link rel="stylesheet" href="https://unpkg.com/reveal.js/dist/theme/${theme}.css">
 
     <style>
       html, body { margin:0; padding:0; background:#111; }
@@ -53,7 +118,6 @@ export function buildPreviewHtmlForSlide(
     <script>
       (function init(){
         if (!window.Reveal) return;
-
         function safeInit() {
           try {
             Reveal.initialize({
@@ -64,7 +128,6 @@ export function buildPreviewHtmlForSlide(
             });
           } catch(e) {}
         }
-
         if (document.readyState === 'complete' || document.readyState === 'interactive') {
           safeInit();
         } else {
@@ -76,14 +139,8 @@ export function buildPreviewHtmlForSlide(
 </html>`;
 }
 
-function escapeHtml(s: string) {
-  return s.replace(/[&<>"']/g, (c) =>
-    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c] as string)
-  );
-}
-
 // ----------------------------------------------------
-// Lightweight reveal configuration for thumbnails
+// Lightweight Reveal config for thumbnails
 // ----------------------------------------------------
 const PREVIEW_SMALL_JS = `
 var MOONSLIDE_ENV = 'preview-small';
@@ -111,47 +168,4 @@ function enforceConfigOptions() {
   });
 }
 enforceConfigOptions();
-
-window.addEventListener('message', event => {
-  if (event.data && event.data.name === 'moonslide:update') {
-    updatePreview(event.data.newSlides);
-  }
-});
-
-function updatePreview(newSlides) {
-  var slidesContainer = document.querySelector('.reveal>.slides');
-  var parsed = createSlideContents(newSlides || '');
-  removeAllChildren(slidesContainer);
-  slidesContainer.appendChild(parsed);
-  performWithDisabledLayout(function() {
-    try { Reveal.configure({}); } catch(e){}
-  });
-  runAllPlugins();
-  try { Reveal.configure({}); } catch(e){}
-}
-
-function performWithDisabledLayout(action) {
-  try {
-    var config = Reveal.getConfig();
-    var prev = config.disableLayout;
-    config.disableLayout = true;
-    action();
-    config.disableLayout = prev;
-  } catch(e) {}
-}
-
-function runAllPlugins() {
-  try {
-    var plugins = Reveal.getPlugins ? Object.values(Reveal.getPlugins()) : [];
-    plugins.forEach(function(p){ if (p && p.init) p.init(Reveal); });
-  } catch(e) {}
-}
-
-function removeAllChildren(el) { while (el && el.firstChild) el.firstChild.remove(); }
-
-function createSlideContents(htmlString) {
-  var template = document.createElement('template');
-  template.innerHTML = htmlString;
-  return template.content;
-}
 `;

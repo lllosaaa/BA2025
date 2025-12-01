@@ -8,7 +8,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { parseFrontmatter } from "../core/frontmatter";
 import { markdownToHtml } from "../core/markdownPipeline";
 import { mdxSectionToHtml } from "../core/mdxRuntime";
-import { buildPresentationHtml } from "../core/presentationHtml";
+import { buildPresentationHtml } from "../core/htmlBuilder";
+
 
 import { readFile } from "@tauri-apps/plugin-fs";
 import { extname } from "@tauri-apps/api/path";

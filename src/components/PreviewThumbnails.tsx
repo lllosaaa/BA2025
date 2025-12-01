@@ -12,7 +12,7 @@ import {
   useState,
 } from "react";
 import PreviewThumbnail from "./PreviewThumbnail";
-import { buildPreviewHtmlForSlide } from "../core/previewHtml";
+import { buildPreviewHtml } from "../core/htmlBuilder";
 import { toSlidesHtml } from "../core/markdown";
 import { parseFrontmatter } from "../core/frontmatter";
 
@@ -43,7 +43,7 @@ export default forwardRef<
   return (
     <div ref={containerRef} className="thumbs-list">
       {slidesHtml.map((slideHtml, idx) => {
-        const previewDocHtml = buildPreviewHtmlForSlide(slideHtml, {
+        const previewDocHtml = buildPreviewHtml(slideHtml, {
           title: props.title,
           theme: props.theme,
         });
