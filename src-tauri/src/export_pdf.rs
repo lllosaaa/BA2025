@@ -12,27 +12,35 @@ use tauri_plugin_dialog::{DialogExt, FilePath};
 pub async fn export_pdf(
     app: AppHandle,
     htmlcontent: String,
-    _title: String,
+    title: String,          // ← now used for filename
+    project_dir: String,    // ← NEW: default export folder
 ) -> Result<String, String> {
     println!("\n[export_pdf] Starting PDF export...");
 
     // ------------------------------------------------------------
-    // 1. Write temporary HTML file
+    // Resolve project directory path
     // ------------------------------------------------------------
-    let tmp_dir = std::env::temp_dir();
-    let tmp_path = tmp_dir.join("ba_hs25_export_temp.html");
+    let project_dir_path = PathBuf::from(&project_dir);
+    println!("[export_pdf] Project directory: {:?}", project_dir_path);
+
+    // ------------------------------------------------------------
+    // 1. Write temporary HTML file *inside project folder*
+    // ------------------------------------------------------------
+    let tmp_path = project_dir_path.join("ba_hs25_export_temp.html");
 
     fs::write(&tmp_path, &htmlcontent)
         .map_err(|e| format!("Unable to create temporary HTML file: {}", e))?;
     println!("[export_pdf] Temporary HTML at: {:?}", tmp_path);
 
     // ------------------------------------------------------------
-    // 2. Choose output location
+    // 2. Choose output location (default folder = projectDir)
     // ------------------------------------------------------------
     let Some(output_path) = app
         .dialog()
         .file()
-        .set_title("Save as PDF")
+        .set_title("Save Presentation as PDF")
+        .set_directory(&project_dir_path)       // ← Default folder
+        .set_file_name(format!("{title}.pdf"))  // ← Suggested filename
         .add_filter("PDF", &["pdf"])
         .blocking_save_file()
     else {
@@ -130,10 +138,9 @@ pub async fn export_pdf(
 }
 
 /////////////////////////////////////////////////////////////////
-// Helper functions
+// Helper functions  (UNCHANGED)
 /////////////////////////////////////////////////////////////////
 
-/// Find decktape.js inside the packaged Resources/ folder or dev node_modules/
 fn locate_decktape_path() -> Option<PathBuf> {
     let exe = std::env::current_exe().ok()?;
     let exe_dir = exe.parent()?;
@@ -155,7 +162,6 @@ fn locate_decktape_path() -> Option<PathBuf> {
     None
 }
 
-/// Locate packaged or system Node.js
 fn locate_node_path() -> Option<PathBuf> {
     let exe = std::env::current_exe().ok()?;
     let exe_dir = exe.parent()?;
@@ -171,7 +177,6 @@ fn locate_node_path() -> Option<PathBuf> {
         }
     }
 
-    // Fallback to system node
     if let Ok(out) = Command::new("which").arg("node").output() {
         let p = String::from_utf8_lossy(&out.stdout).trim().to_string();
         if !p.is_empty() {
@@ -182,7 +187,6 @@ fn locate_node_path() -> Option<PathBuf> {
     None
 }
 
-/// Locate the bundled Chromium
 fn locate_chromium_path() -> Option<PathBuf> {
     let exe = std::env::current_exe().ok()?;
     let exe_dir = exe.parent()?;

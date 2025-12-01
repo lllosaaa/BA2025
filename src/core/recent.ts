@@ -1,108 +1,104 @@
 // src/core/recent.ts
 // ----------------------------------------------------
-// Simple manager for "recent files" list.
-// Reads/writes an existing file managed by Rust backend:
-// ~/Library/Application Support/com.ba-hs25/recent.json
+// Manages recent PROJECTS.
+// A recent item is a DIRECTORY containing:
+//   slides.md
+//   assets/
+//   metadata.json
 // ----------------------------------------------------
 
-import { readTextFile, writeTextFile, exists } from "@tauri-apps/plugin-fs";
-import { appDataDir } from "@tauri-apps/api/path"; // must match backend path
+import { readTextFile, writeTextFile, exists, mkdir } from "@tauri-apps/plugin-fs";
+import { join, appDataDir } from "@tauri-apps/api/path";
 
 export interface RecentItem {
-  path: string;
-  lastOpened: string; // ISO date string
+  path: string;        // absolute folder path (project folder)
+  lastOpened: string;  // ISO date
 }
 
 const RECENT_FILE = "recent.json";
 
 /**
- * Returns the path to the recent.json file in appDataDir.
+ * Returns the absolute path to recent.json inside the Tauri app data directory.
  */
 async function getRecentFilePath(): Promise<string> {
   const dir = await appDataDir();
-  return `${dir}${RECENT_FILE}`;
+  return await join(dir, RECENT_FILE);
 }
 
 /**
- * Read the recent files list.
- * If something goes wrong, returns [] but never creates a file.
+ * Loads the list of recent projects.
+ * If the file does not exist, returns [].
  */
 export async function loadRecentFiles(): Promise<RecentItem[]> {
   try {
     const filePath = await getRecentFilePath();
     const fileExists = await exists(filePath);
-    if (!fileExists) {
-      console.warn("⚠️ recent.json not found:", filePath);
-      return [];
-    }
+    if (!fileExists) return [];
 
     const text = await readTextFile(filePath);
     const parsed = JSON.parse(text);
-    if (Array.isArray(parsed)) {
-      return parsed.filter(
-        (item) =>
-          typeof item.path === "string" && typeof item.lastOpened === "string"
-      );
-    }
-  } catch (err) {
-    console.error("❌ Failed to read recent.json:", err);
+
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (item) => typeof item.path === "string" && typeof item.lastOpened === "string"
+    );
+  } catch {
+    return [];
   }
-  return [];
 }
 
 /**
- * Save the recent files list.
- * Does not create any directory or file — assumes it exists.
+ * Saves the full recent.json file.
+ * IMPORTANT: Always create the file if missing.
  */
 export async function saveRecentFiles(list: RecentItem[]): Promise<void> {
   try {
     const filePath = await getRecentFilePath();
-    const fileExists = await exists(filePath);
-    if (!fileExists) {
-      console.warn("⚠️ Cannot save recent.json because file is missing:", filePath);
-      return;
-    }
 
+    // Ensure directory exists (first run / dev mode)
+    const dir = await appDataDir();
+    await mkdir(dir, { recursive: true });
+
+    // Always write the file, even if it did not exist
     await writeTextFile(filePath, JSON.stringify(list, null, 2));
-    console.log("✅ Updated recent.json:", filePath, "items:", list.length);
   } catch (err) {
-    console.error("❌ Failed to write recent.json:", err);
+    console.error("Failed writing recent.json:", err);
   }
 }
 
 /**
- * Add or update an entry.
+ * Inserts or updates a recent entry.
+ * Keeps at most the last 5 items.
  */
-export async function addRecentFile(path: string): Promise<void> {
-  console.log("🕓 addRecentFile:", path);
-
+export async function addRecentFile(projectDir: string): Promise<void> {
   const recent = await loadRecentFiles();
+
   const now = new Date().toISOString();
+  const filtered = recent.filter((r) => r.path !== projectDir);
 
-  const filtered = recent.filter((r) => r.path !== path);
-  const updated = [{ path, lastOpened: now }, ...filtered].slice(0,5);
-
+  const updated = [{ path: projectDir, lastOpened: now }, ...filtered].slice(0, 5);
   await saveRecentFiles(updated);
 }
 
 /**
- * Cleanup invalid paths (removes files that no longer exist).
+ * Removes recent entries whose project folder or slides.md is missing.
  */
 export async function cleanupRecentFiles(): Promise<void> {
   const recent = await loadRecentFiles();
   const valid: RecentItem[] = [];
 
   for (const item of recent) {
+    const slidesPath = await join(item.path, "slides.md");
     try {
-      const ok = await exists(item.path);
-      if (ok) valid.push(item);
+      if (await exists(slidesPath)) {
+        valid.push(item);
+      }
     } catch {
       // ignore
     }
   }
 
   if (valid.length !== recent.length) {
-    console.log("🧹 Cleaned up invalid recent entries");
     await saveRecentFiles(valid);
   }
 }

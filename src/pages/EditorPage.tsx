@@ -1,24 +1,29 @@
 // src/pages/EditorPage.tsx
 // ----------------------------------------------------
-// Markdown editor page with live preview, save/export,
-// PDF generation and theme selection for Reveal.js export.
+// Editor page for:
+//  - Editing slides.md
+//  - Live Reveal.js preview (iframe)
+//  - Export HTML / PDF (default path = project folder)
+//  - InsertToolbar
 // ----------------------------------------------------
 
 import { useState, useCallback, useRef, useMemo, useEffect } from "react";
 import PreviewThumbnails, { PreviewThumbnailsRef } from "../components/PreviewThumbnails";
 import Preview from "../components/Preview";
 import { buildExportHtml, exportHtml as exportHtmlDialog } from "../core/exportHtml";
-import { saveProject } from "../core/fs";
+import { saveSlides } from "../core/project";
 import "../styles.css";
 import { invoke } from "@tauri-apps/api/core";
 import MonacoEditor, { MonacoEditorRef } from "../components/MonacoEditor";
 import InsertToolbar from "../components/InsertToolbar";
 
-// frontmatter utilities
 import { parseFrontmatter } from "../core/frontmatter";
 import { updateFrontmatterKey } from "../core/frontmatterUpdate";
+import type { ProjectInfo } from "../core/project";
 
-// debounce hook
+// ----------------------------------------------------
+// Simple debounce hook
+// ----------------------------------------------------
 function useDebouncedValue<T>(value: T, delay: number): T {
   const [debounced, setDebounced] = useState(value);
   useEffect(() => {
@@ -28,23 +33,29 @@ function useDebouncedValue<T>(value: T, delay: number): T {
   return debounced;
 }
 
+// ----------------------------------------------------
+// Types
+// ----------------------------------------------------
 interface EditorPageProps {
   initialContent: string;
-  filePath?: string;
+  projectInfo: ProjectInfo;
   onBack: () => void;
 }
 
-export default function EditorPage({ initialContent, filePath, onBack }: EditorPageProps) {
+// ----------------------------------------------------
+// Component
+// ----------------------------------------------------
+export default function EditorPage({ initialContent, projectInfo, onBack }: EditorPageProps) {
   const [code, setCode] = useState<string>(initialContent);
-  const [currentPath, setCurrentPath] = useState<string | undefined>(filePath);
+
   const [tab, setTab] = useState<"edit+thumbs" | "editor" | "preview">("edit+thumbs");
   const [leftWidth, setLeftWidth] = useState<number>(60);
   const [forceReloadKey, setForceReloadKey] = useState<number>(0);
   const [isExporting, setIsExporting] = useState<boolean>(false);
   const [isDragging, setIsDragging] = useState(false);
 
-  const initialFrontmatter = parseFrontmatter(initialContent).data;
-  const initialTheme = initialFrontmatter.theme ?? "black";
+  const initialFM = parseFrontmatter(initialContent).data;
+  const initialTheme = initialFM.theme ?? "black";
   const [theme, setTheme] = useState<string>(initialTheme);
 
   const [showExportPopup, setShowExportPopup] = useState<boolean>(false);
@@ -60,60 +71,69 @@ export default function EditorPage({ initialContent, filePath, onBack }: EditorP
     [debouncedCode, theme]
   );
 
+  const frontmatter = parseFrontmatter(code).data;
+  const fmTitle = frontmatter.title?.trim() || "Presentation";
+
+  // ----------------------------------------------------
+  // Theme change → update frontmatter automatically
+  // ----------------------------------------------------
   function handleThemeChange(newTheme: string) {
     setTheme(newTheme);
     setCode((prev) => updateFrontmatterKey(prev, "theme", newTheme));
   }
 
+  // ----------------------------------------------------
+  // Smart save
+  // ----------------------------------------------------
   const handleSmartSave = useCallback(async () => {
     try {
-      let path: string | null | undefined;
-
-      if (currentPath) {
-        path = await saveProject(code, currentPath);
-      } else {
-        path = await saveProject(code, undefined);
-      }
-
-      if (path === null) path = undefined;
-
-      if (path) {
-        setCurrentPath(path);
-        alert(`Saved successfully:\n${path}`);
-      }
+      await saveSlides(projectInfo, code);
+      alert("Saved successfully");
     } catch (err) {
       alert(`Error saving file:\n${err}`);
     }
-  }, [code, currentPath]);
+  }, [code, projectInfo]);
 
+  // ----------------------------------------------------
+  // EXPORT HTML
+  // ----------------------------------------------------
   const handleExportHtml = useCallback(async () => {
     try {
       setShowExportPopup(false);
-      await exportHtmlDialog(code, "Presentation", theme);
+      await exportHtmlDialog(code, fmTitle, theme, projectInfo.projectDir);
     } catch (err) {
       alert(`Error exporting HTML:\n${err}`);
     }
-  }, [code, theme]);
+  }, [code, theme, fmTitle, projectInfo.projectDir]);
 
+  // ----------------------------------------------------
+  // EXPORT PDF (Rust)
+  // ----------------------------------------------------
   const handleExportPdf = useCallback(async () => {
     try {
       setShowExportPopup(false);
       setIsExporting(true);
+
       const result = await invoke<string>("export_pdf", {
         htmlcontent: htmlExport,
-        title: "Presentation",
+        title: fmTitle,
+        projectDir: projectInfo.projectDir,
       });
+
       alert(`PDF exported successfully:\n${result}`);
     } catch (err) {
       alert(`Error exporting PDF:\n${err}`);
     } finally {
       setIsExporting(false);
     }
-  }, [htmlExport]);
+  }, [htmlExport, fmTitle, projectInfo.projectDir]);
 
+  // ----------------------------------------------------
+  // SPLITTER DRAGGING
+  // ----------------------------------------------------
   const startDrag = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
     setIsDragging(true);
-    (e.currentTarget as HTMLDivElement).setPointerCapture(e.pointerId);
+    e.currentTarget.setPointerCapture(e.pointerId);
   }, []);
 
   const onPointerMove = useCallback(
@@ -136,8 +156,12 @@ export default function EditorPage({ initialContent, filePath, onBack }: EditorP
     return () => clearTimeout(timer);
   }, [debouncedCode, tab]);
 
+  // ----------------------------------------------------
+  // RENDER
+  // ----------------------------------------------------
   return (
     <div className="app">
+      {/* PDF LOADING OVERLAY */}
       {isExporting && (
         <div className="loading-overlay">
           <div className="loading-box">
@@ -147,6 +171,7 @@ export default function EditorPage({ initialContent, filePath, onBack }: EditorP
         </div>
       )}
 
+      {/* EXPORT POPUP */}
       {showExportPopup && (
         <div
           style={{
@@ -179,7 +204,8 @@ export default function EditorPage({ initialContent, filePath, onBack }: EditorP
             onClick={(e) => e.stopPropagation()}
           >
             <h2 style={{ fontSize: "1.25rem", fontWeight: 600 }}>Export Presentation</h2>
-            <p style={{ color: "#ccc", marginBottom: "0.5rem" }}>Choose the format:</p>
+            <p style={{ color: "#ccc" }}>Choose the format:</p>
+
             <div style={{ display: "flex", gap: "1rem" }}>
               <button
                 onClick={handleExportHtml}
@@ -192,8 +218,9 @@ export default function EditorPage({ initialContent, filePath, onBack }: EditorP
                   color: "white",
                 }}
               >
-                Export as HTML
+                Export HTML
               </button>
+
               <button
                 onClick={handleExportPdf}
                 style={{
@@ -205,9 +232,10 @@ export default function EditorPage({ initialContent, filePath, onBack }: EditorP
                   color: "white",
                 }}
               >
-                Export as PDF
+                Export PDF
               </button>
             </div>
+
             <button
               onClick={() => setShowExportPopup(false)}
               style={{
@@ -224,74 +252,61 @@ export default function EditorPage({ initialContent, filePath, onBack }: EditorP
         </div>
       )}
 
+
+      {/* TOP BAR — hidden in preview */}
+    {tab !== "preview" && (
       <div className="topbar">
         <div className="left">
           <button onClick={onBack}>← Home</button> &nbsp;
-          <strong>{currentPath ? currentPath.split("/").pop() : "Untitled"}</strong>
+          <strong>{projectInfo.projectDir.split("/").pop()}</strong>
         </div>
 
         <div className="center">
-          <button
-            className={tab === "edit+thumbs" ? "active" : ""}
-            onClick={() => setTab("edit+thumbs")}
-          >
+          <button className={tab === "edit+thumbs" ? "active" : ""} onClick={() => setTab("edit+thumbs")}>
             Editor + Thumbnails
           </button>
-          <button
-            className={tab === "editor" ? "active" : ""}
-            onClick={() => setTab("editor")}
-          >
+          <button className={tab === "editor" ? "active" : ""} onClick={() => setTab("editor")}>
             Editor
           </button>
-          <button
-            className={tab === "preview" ? "active" : ""}
-            onClick={() => setTab("preview")}
-          >
+          <button className={"preview"} onClick={() => setTab("preview")}>
             Preview
           </button>
         </div>
 
         <div className="right">
-          {tab !== "preview" && (
-            <>
-              <label htmlFor="themeSelect">Theme:</label>
-              <select
-                id="themeSelect"
-                value={theme}
-                onChange={(e) => handleThemeChange(e.target.value)}
-              >
-                <option value="black">Black</option>
-                <option value="white">White</option>
-                <option value="moon">Moon</option>
-                <option value="night">Night</option>
-                <option value="simple">Simple</option>
-                <option value="serif">Serif</option>
-                <option value="">Solarized</option>
-              </select>
+          <label htmlFor="themeSelect">Theme:</label>
+          <select id="themeSelect" value={theme} onChange={(e) => handleThemeChange(e.target.value)}>
+            <option value="black">Black</option>
+            <option value="white">White</option>
+            <option value="moon">Moon</option>
+            <option value="night">Night</option>
+            <option value="simple">Simple</option>
+            <option value="serif">Serif</option>
+            <option value="solarized">Solarized</option>
+          </select>
 
-              <button onClick={handleSmartSave}>💾 Save</button>
-              <button onClick={() => setShowExportPopup(true)}>📤 Export…</button>
-            </>
-          )}
+          <button onClick={handleSmartSave}>Save</button>
+          <button onClick={() => setShowExportPopup(true)}>Export…</button>
         </div>
       </div>
+    )}
 
+
+
+      {/* ----------------------------------------------- */}
+      {/* TAB: EDITOR + THUMBNAILS */}
+      {/* ----------------------------------------------- */}
       {tab === "edit+thumbs" && (
         <div
           className="split-container"
           ref={containerRef}
-          style={{
-            display: "flex",
-            flexDirection: "row",
-            alignItems: "stretch",
-            height: "100%",
-            width: "100%",
-          }}
+          style={{ display: "flex", flexDirection: "row", height: "100%", width: "100%" }}
           onPointerMove={onPointerMove}
           onPointerUp={endDrag}
           onPointerCancel={endDrag}
           onPointerLeave={endDrag}
         >
+          {/* LEFT EDITOR PANE */}
           <section
             className="pane editor-pane"
             style={{
@@ -317,13 +332,14 @@ export default function EditorPage({ initialContent, filePath, onBack }: EditorP
               }}
             >
               <InsertToolbar
-                onInsert={(snippet) => editorRef.current?.insertSnippet(snippet)}
+                projectInfo={projectInfo}
+                onInsert={(snippet: string) => editorRef.current?.insertSnippet(snippet)}
               />
             </div>
 
             <div style={{ flex: 1, height: "100%" }}>
               <MonacoEditor
-                key={theme}         // FORZA REMOUNT AUTOMATICO DELL'EDITOR
+                key={theme}
                 ref={editorRef}
                 value={code}
                 onChange={setCode}
@@ -332,6 +348,7 @@ export default function EditorPage({ initialContent, filePath, onBack }: EditorP
             </div>
           </section>
 
+          {/* MIDDLE RESIZER */}
           <div
             className={`resizer ${isDragging ? "active" : ""}`}
             onPointerDown={startDrag}
@@ -342,6 +359,7 @@ export default function EditorPage({ initialContent, filePath, onBack }: EditorP
             }}
           />
 
+          {/* RIGHT THUMBNAILS */}
           <section
             className="pane thumbnails-pane"
             style={{
@@ -363,17 +381,13 @@ export default function EditorPage({ initialContent, filePath, onBack }: EditorP
         </div>
       )}
 
+      {/* ----------------------------------------------- */}
+      {/* TAB: FULL EDITOR */}
+      {/* ----------------------------------------------- */}
       {tab === "editor" && (
         <section
           className="pane editor-pane fullscreen"
-          style={{
-            display: "flex",
-            flexDirection: "row",
-            alignItems: "stretch",
-            height: "100%",
-            width: "100%",
-            overflow: "hidden",
-          }}
+          style={{ display: "flex", flexDirection: "row", height: "100%", width: "100%", overflow: "hidden" }}
         >
           <div
             style={{
@@ -390,7 +404,8 @@ export default function EditorPage({ initialContent, filePath, onBack }: EditorP
             }}
           >
             <InsertToolbar
-              onInsert={(snippet) => editorRef.current?.insertSnippet(snippet)}
+              projectInfo={projectInfo}
+              onInsert={(snippet: string) => editorRef.current?.insertSnippet(snippet)}
             />
           </div>
 
@@ -406,11 +421,53 @@ export default function EditorPage({ initialContent, filePath, onBack }: EditorP
         </section>
       )}
 
+      {/* ----------------------------------------------- */}
+      {/* TAB: FULLSCREEN PREVIEW */}
+      {/* ----------------------------------------------- */}
       {tab === "preview" && (
-        <section className="pane preview-pane fullscreen">
-          <Preview code={debouncedCode} mode="preview" theme={theme} />
+      <div
+        style={{
+          position: "relative",
+          height: "100%",
+          width: "100%",
+          background: "#000",
+        }}
+      >
+        {/* BACK BUTTON */}
+        <button
+          onClick={() => setTab("edit+thumbs")}
+          style={{
+            position: "absolute",
+            top: 16,
+            left: 16,
+            zIndex: 9999,
+            padding: "8px 14px",
+            borderRadius: "6px",
+            background: "rgba(0,0,0,0.7)",
+            color: "white",
+            border: "1px solid #333",
+            cursor: "pointer",
+            fontSize: "0.9rem",
+            backdropFilter: "blur(4px)",
+          }}
+        >
+          ← Back
+        </button>
+
+        {/* FULLSCREEN PREVIEW */}
+        <section
+          className="pane preview-pane fullscreen"
+          style={{
+            height: "100%",
+            width: "100%",
+            overflow: "hidden",
+          }}
+        >
+          <Preview code={debouncedCode} mode="fullscreen" theme={theme} />
         </section>
-      )}
+      </div>
+    )}
+
     </div>
   );
 }
