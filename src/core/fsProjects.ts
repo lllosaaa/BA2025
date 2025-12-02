@@ -11,7 +11,7 @@ import { invoke } from "@tauri-apps/api/core";
 
 import { makeProjectInfo, loadSlides } from "./project";
 import type { OpenedProject } from "./types";
-import {exists} from "@tauri-apps/plugin-fs";
+import { exists } from "@tauri-apps/plugin-fs";
 import { addRecentFile } from "./recent";
 
 /**
@@ -39,6 +39,9 @@ export async function createProjectAt(
 
   // Rust creates directory and initial files
   await invoke("create_project", { path: projectDir });
+
+  // 🔥 Tell backend the projectDir for project:// protocol
+  await invoke("set_project_dir", { path: projectDir });
 
   // Load project info and slides
   const info = await makeProjectInfo(projectDir);
@@ -73,6 +76,9 @@ export async function openExistingProject(): Promise<OpenedProject | null> {
     return null;
   }
 
+  // 🔥 Important: set project directory for asset protocol
+  await invoke("set_project_dir", { path: dir });
+
   const info = await makeProjectInfo(dir);
   const content = await loadSlides(info);
 
@@ -96,4 +102,3 @@ export async function importImageToProject(
     sourcePath,
   });
 }
-

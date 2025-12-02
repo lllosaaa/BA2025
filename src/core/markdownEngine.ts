@@ -1,10 +1,50 @@
 // src/core/markdownEngine.ts
 // -------------------------------------------------------------
 // Unified Markdown Engine
-// - Splits Markdown into horizontal + vertical slides
-// - Converts each slide to HTML using the unified/remark pipeline
-// - Exports markdownToSlidesHtml() for full integration
+// - Splits Markdown into slides
+// - Converts Markdown → HTML
+// - Rewrites <img src="..."> to project:// ONLY during preview
+//   NOT during export (avoids broken HTML/PDF)
 // -------------------------------------------------------------
+
+/**
+ * Returns true if we are exporting (HTML or PDF)
+ * In export mode we MUST NOT rewrite images to project://
+ */
+function isExportMode(): boolean {
+  return (window as any).__TAURI_EXPORT_MODE__ === true;
+}
+
+/**
+ * -------------------------------------------------------------
+ * Helper: rewrite image URLs in HTML → project://...
+ * Used ONLY during preview (never during export)
+ * -------------------------------------------------------------
+ */
+function rewriteImageSources(html: string): string {
+  // If exporting → DO NOT TOUCH ANYTHING
+  if (isExportMode()) return html;
+
+  const imgRegex = /<img([^>]*?)src="([^"]+)"([^>]*)>/g;
+
+  return html.replace(imgRegex, (full, before, src, after) => {
+    // Skip rewriting:
+    if (
+      src.startsWith("http://") ||
+      src.startsWith("https://") ||
+      src.startsWith("data:") ||
+      src.startsWith("project://")
+    ) {
+      return full;
+    }
+
+    // Only rewrite relative paths
+    const cleaned = src.replace(/^\.\//, "");
+    const rewritten = `project://${cleaned}`;
+
+    return `<img${before}src="${rewritten}"${after}>`;
+  });
+}
 
 import { unified } from "unified";
 import remarkParse from "remark-parse";
@@ -16,9 +56,6 @@ import remarkBreaks from "remark-breaks";
 /**
  * -------------------------------------------------------------
  * 1) Split raw markdown into slides
- *    Supports:
- *      ---  → horizontal break
- *      --   → vertical break
  * -------------------------------------------------------------
  */
 export function splitSlides(md: string): string[][] {
@@ -70,7 +107,12 @@ export async function mdToHtml(md: string): Promise<string> {
     .use(rehypeStringify)
     .process(md);
 
-  return String(file.value);
+  let html = String(file.value);
+
+  // Apply project:// rewrite ONLY during preview
+  html = rewriteImageSources(html);
+
+  return html;
 }
 
 /**

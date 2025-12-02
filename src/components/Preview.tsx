@@ -1,6 +1,7 @@
 // src/components/Preview.tsx
 // ----------------------------------------------------
 // Live Reveal.js preview using unified RevealFrame.
+// NOW uses project:// protocol for images
 // ----------------------------------------------------
 
 import { useEffect, useMemo, useState } from "react";
@@ -9,50 +10,19 @@ import { markdownToSlidesHtml } from "../core/markdownEngine";
 import { mdxSectionToHtml } from "../core/mdxRuntime";
 import { buildPresentationHtml } from "../core/htmlBuilder";
 import RevealFrame from "./RevealFrame";
-import { readFile } from "@tauri-apps/plugin-fs";
-import { extname } from "@tauri-apps/api/path";
 
 // ----------------------------------------------------
-// Inline images
+// MDX detection helper
 // ----------------------------------------------------
-async function inlineImages(html: string, projectDir: string): Promise<string> {
-  const imgRegex = /<img[^>]+src="([^"]+)"/g;
-  let output = html;
-
-  for (const match of html.matchAll(imgRegex)) {
-    const path = match[1];
-    if (path.startsWith("http")) continue;
-
-    try {
-      const full = `${projectDir}/${path}`;
-      const bytes = await readFile(full);
-      const base64 = btoa(String.fromCharCode(...bytes));
-      const ext = (await extname(path)).toLowerCase();
-
-      const mime =
-        ext === ".jpg" || ext === ".jpeg"
-          ? "image/jpeg"
-          : ext === ".gif"
-          ? "image/gif"
-          : ext === ".webp"
-          ? "image/webp"
-          : "image/png";
-
-      output = output.replace(path, `data:${mime};base64,${base64}`);
-    } catch {
-      console.warn("Failed to inline image:", path);
-    }
-  }
-
-  return output;
-}
-
 function looksLikeMdx(src: string) {
   const hasJSX = /<\/?[A-Z][A-Za-z0-9]*\b/.test(src);
   const jsxInsideFence = /```[\s\S]*<\/?[A-Z]/.test(src);
   return hasJSX && !jsxInsideFence;
 }
 
+// ----------------------------------------------------
+// Basic slide splitter
+// ----------------------------------------------------
 function splitSlides(src: string): string[] {
   const norm = src.replace(/\r\n/g, "\n").replace(/\n-{2,}\n/g, "\n---\n");
   return norm
@@ -64,8 +34,17 @@ function splitSlides(src: string): string[] {
 // ----------------------------------------------------
 // Component
 // ----------------------------------------------------
-export default function Preview({ code, mode, theme }: { code: string; mode: "split" | "fullscreen"; theme: string }) {
+export default function Preview({
+  code,
+  mode,
+  theme,
+}: {
+  code: string;
+  mode: "split" | "fullscreen";
+  theme: string;
+}) {
   const [iframeHtml, setIframeHtml] = useState("");
+
   const { data: fmData, content } = useMemo(() => parseFrontmatter(code), [code]);
   const effectiveTheme = fmData?.theme ?? theme;
   const isMDX = looksLikeMdx(code);
@@ -80,21 +59,25 @@ export default function Preview({ code, mode, theme }: { code: string; mode: "sp
       }
 
       const sections = splitSlides(content);
-      const projectDir = (window as any).__TAURI_PROJECT_DIR__;
-
       let rendered = "";
 
+      // ---- MDX mode ----
       if (isMDX) {
-        const chunks = await Promise.all(sections.map((sec) => mdxSectionToHtml(sec, {})));
+        const chunks = await Promise.all(
+          sections.map((sec) => mdxSectionToHtml(sec, {}))
+        );
         rendered = chunks.map((c) => `<section>${c}</section>`).join("\n");
-      } else {
-        const chunks = await Promise.all(sections.map((p) => markdownToSlidesHtml(p)));
+      }
+
+      // ---- Markdown mode ----
+      else {
+        const chunks = await Promise.all(
+          sections.map((p) => markdownToSlidesHtml(p))
+        );
         rendered = chunks.flat().join("\n");
       }
 
-      if (projectDir) {
-        rendered = await inlineImages(rendered, projectDir);
-      }
+      // No inlineImages needed anymore.
 
       const html = buildPresentationHtml(rendered, {
         title: fmData?.title ?? "Preview",

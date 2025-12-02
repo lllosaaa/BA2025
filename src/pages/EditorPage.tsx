@@ -70,7 +70,7 @@ export default function EditorPage({ initialContent, projectInfo, onBack }: Edit
   const fmTitle = frontmatter.title?.trim() || "Presentation";
 
   // ----------------------------------------------------
-  // FIX #1 — async export HTML handled properly (string output)
+  // FIX #1 — Build HTML for export WITHOUT project://
   // ----------------------------------------------------
   const [htmlExport, setHtmlExport] = useState<string>("");
 
@@ -79,21 +79,26 @@ export default function EditorPage({ initialContent, projectInfo, onBack }: Edit
 
     async function build() {
       try {
+        // Disable project:// rewriting inside markdownEngine
+        (window as any).__TAURI_EXPORT_MODE__ = true;
+
         const html = await buildExportHtml(debouncedCode, fmTitle, theme);
+
+        (window as any).__TAURI_EXPORT_MODE__ = false;
+
         if (!cancelled) setHtmlExport(html);
       } catch (err) {
         console.error("Error building export HTML:", err);
+        (window as any).__TAURI_EXPORT_MODE__ = false;
       }
     }
 
     build();
-    return () => {
-      cancelled = true;
-    };
+    return () => { cancelled = true; };
   }, [debouncedCode, fmTitle, theme]);
 
   // ----------------------------------------------------
-  // Theme change → update the markdown's frontmatter
+  // Theme change → update frontmatter
   // ----------------------------------------------------
   function handleThemeChange(newTheme: string) {
     setTheme(newTheme);
@@ -101,7 +106,7 @@ export default function EditorPage({ initialContent, projectInfo, onBack }: Edit
   }
 
   // ----------------------------------------------------
-  // Smart save
+  // Save slides
   // ----------------------------------------------------
   const handleSmartSave = useCallback(async () => {
     try {
@@ -118,34 +123,45 @@ export default function EditorPage({ initialContent, projectInfo, onBack }: Edit
   const handleExportHtml = useCallback(async () => {
     try {
       setShowExportPopup(false);
+
+      (window as any).__TAURI_EXPORT_MODE__ = true;
+
       await exportHtmlDialog(code, fmTitle, theme, projectInfo.projectDir);
+
+      (window as any).__TAURI_EXPORT_MODE__ = false;
+
     } catch (err) {
+      (window as any).__TAURI_EXPORT_MODE__ = false;
       alert(`Error exporting HTML:\n${err}`);
     }
   }, [code, theme, fmTitle, projectInfo.projectDir]);
 
   // ----------------------------------------------------
-  // EXPORT PDF (Rust)
+  // EXPORT PDF
   // ----------------------------------------------------
   const handleExportPdf = useCallback(async () => {
     try {
       setShowExportPopup(false);
       setIsExporting(true);
 
-      if (!htmlExport || typeof htmlExport !== "string") {
+      if (!htmlExport) {
         alert("Internal error: export HTML was not generated.");
         return;
       }
 
-      const result = await invoke<string>("export_pdf", {
-       htmlcontent: htmlExport,
-       title: fmTitle,
-      projectDir: projectInfo.projectDir,   
-    });
+      (window as any).__TAURI_EXPORT_MODE__ = true;
 
+      const result = await invoke<string>("export_pdf", {
+        htmlcontent: htmlExport,
+        title: fmTitle,
+        projectDir: projectInfo.projectDir,
+      });
+
+      (window as any).__TAURI_EXPORT_MODE__ = false;
 
       alert(`PDF exported successfully:\n${result}`);
     } catch (err) {
+      (window as any).__TAURI_EXPORT_MODE__ = false;
       alert(`Error exporting PDF:\n${err}`);
     } finally {
       setIsExporting(false);
@@ -153,7 +169,7 @@ export default function EditorPage({ initialContent, projectInfo, onBack }: Edit
   }, [htmlExport, fmTitle, projectInfo.projectDir]);
 
   // ----------------------------------------------------
-  // SPLITTER DRAGGING
+  // Splitter dragging
   // ----------------------------------------------------
   const startDrag = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
     setIsDragging(true);
@@ -185,7 +201,7 @@ export default function EditorPage({ initialContent, projectInfo, onBack }: Edit
   // ----------------------------------------------------
   return (
     <div className="app">
-      {/* PDF LOADING OVERLAY */}
+      {/* Export overlay */}
       {isExporting && (
         <div className="loading-overlay">
           <div className="loading-box">
@@ -195,7 +211,7 @@ export default function EditorPage({ initialContent, projectInfo, onBack }: Edit
         </div>
       )}
 
-      {/* EXPORT POPUP */}
+      {/* Export popup */}
       {showExportPopup && (
         <div
           style={{
@@ -276,7 +292,7 @@ export default function EditorPage({ initialContent, projectInfo, onBack }: Edit
         </div>
       )}
 
-      {/* TOP BAR */}
+      {/* Top bar */}
       {tab !== "preview" && (
         <div className="topbar">
           <div className="left">
@@ -314,9 +330,7 @@ export default function EditorPage({ initialContent, projectInfo, onBack }: Edit
         </div>
       )}
 
-      {/* ----------------------------------------------- */}
-      {/* TAB: EDITOR + THUMBNAILS */}
-      {/* ----------------------------------------------- */}
+      {/* Tab: editor + thumbnails */}
       {tab === "edit+thumbs" && (
         <div
           className="split-container"
@@ -327,7 +341,7 @@ export default function EditorPage({ initialContent, projectInfo, onBack }: Edit
           onPointerCancel={endDrag}
           onPointerLeave={endDrag}
         >
-          {/* LEFT EDITOR PANE */}
+          {/* Editor */}
           <section
             className="pane editor-pane"
             style={{
@@ -369,7 +383,7 @@ export default function EditorPage({ initialContent, projectInfo, onBack }: Edit
             </div>
           </section>
 
-          {/* MIDDLE RESIZER */}
+          {/* Resizer */}
           <div
             className={`resizer ${isDragging ? "active" : ""}`}
             onPointerDown={startDrag}
@@ -380,7 +394,7 @@ export default function EditorPage({ initialContent, projectInfo, onBack }: Edit
             }}
           />
 
-          {/* RIGHT THUMBNAILS */}
+          {/* Thumbnail pane */}
           <section
             className="pane thumbnails-pane"
             style={{
@@ -402,9 +416,7 @@ export default function EditorPage({ initialContent, projectInfo, onBack }: Edit
         </div>
       )}
 
-      {/* ----------------------------------------------- */}
-      {/* TAB: FULL EDITOR */}
-      {/* ----------------------------------------------- */}
+      {/* Tab: full editor */}
       {tab === "editor" && (
         <section
           className="pane editor-pane fullscreen"
@@ -442,9 +454,7 @@ export default function EditorPage({ initialContent, projectInfo, onBack }: Edit
         </section>
       )}
 
-      {/* ----------------------------------------------- */}
-      {/* TAB: FULLSCREEN PREVIEW */}
-      {/* ----------------------------------------------- */}
+      {/* Fullscreen Preview */}
       {tab === "preview" && (
         <div
           style={{
@@ -454,7 +464,6 @@ export default function EditorPage({ initialContent, projectInfo, onBack }: Edit
             background: "#000",
           }}
         >
-          {/* BACK BUTTON */}
           <button
             onClick={() => setTab("edit+thumbs")}
             style={{
@@ -475,7 +484,6 @@ export default function EditorPage({ initialContent, projectInfo, onBack }: Edit
             ← Back
           </button>
 
-          {/* FULLSCREEN PREVIEW */}
           <section
             className="pane preview-pane fullscreen"
             style={{

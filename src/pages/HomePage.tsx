@@ -8,23 +8,13 @@
 
 import { useEffect, useState } from "react";
 import type { OpenedProject } from "../core/types";
-
-import {
-  selectBaseFolder,
-  createProjectAt,
-  openExistingProject,
-} from "../core/fsProjects";
-
-import {
-  cleanupRecentFiles,
-  loadRecentFiles,
-} from "../core/recent";
-
+import { selectBaseFolder, createProjectAt, openExistingProject } from "../core/fsProjects";
+import { cleanupRecentFiles, loadRecentFiles } from "../core/recent";
 import { exists } from "@tauri-apps/plugin-fs";
 import { open } from "@tauri-apps/plugin-dialog";
-
 import { PlusCircle, FolderOpen, Clock } from "lucide-react";
 import ProjectNameDialog from "../components/ProjectNameDialog";
+import { setProjectDir } from "../core/projectDir";   // <-- aggiunto
 
 interface RecentItem {
   path: string;
@@ -67,6 +57,9 @@ export default function HomePage({ onNew, onOpen }: HomePageProps) {
 
     const proj = await createProjectAt(pendingBaseDir, name);
     if (proj) {
+      // SAVE GLOBAL PROJECT DIR
+      setProjectDir(proj.info.projectDir);
+
       onNew(proj);
 
       const updated = await loadRecentFiles();
@@ -80,7 +73,11 @@ export default function HomePage({ onNew, onOpen }: HomePageProps) {
   async function handleOpen() {
     const proj = await openExistingProject();
     if (proj) {
+      // SAVE GLOBAL PROJECT DIR
+      setProjectDir(proj.info.projectDir);
+
       onOpen(proj);
+
       const updated = await loadRecentFiles();
       setRecent(updated);
     }
@@ -110,7 +107,12 @@ export default function HomePage({ onNew, onOpen }: HomePageProps) {
       }
 
       const proj = await openExistingProject();
-      if (proj) onOpen(proj);
+      if (proj) {
+        // SAVE GLOBAL PROJECT DIR
+        setProjectDir(proj.info.projectDir);
+
+        onOpen(proj);
+      }
 
       const updated = await loadRecentFiles();
       setRecent(updated);
