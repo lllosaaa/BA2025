@@ -15,30 +15,77 @@ import {
   Image as ImageIcon,
   MessageSquare,
   Type,
-  Columns, // NEW ICON
+  Columns,
+  LayoutGrid,
 } from "lucide-react";
 
 import { open } from "@tauri-apps/plugin-dialog";
 import type { ProjectInfo } from "../core/project";
 import { importImageToProject } from "../core/fsProjects";
+import { JSX } from "react";
 
 interface InsertToolbarProps {
   projectInfo: ProjectInfo;
   onInsert: (snippet: string) => void;
 }
 
-// NEW — LAYOUT SNIPPET (Title + Two Columns)
+// NEW — LAYOUT SNIPPETS
 const LAYOUT_TITLE_2COLS = `
-# Your Title
-
-*Column 1*
-Write here...
-
-*Column 2*
-Write here...
-
 ---
+<!-- .slide: data-layout="two-columns" -->
+# Titolo della slide
+
+Contenuto colonna sinistra...
+***
+Contenuto colonna destra...
 `;
+
+const LAYOUT_COLS_3 = `
+---
+<!-- .slide: data-layout="cols-3" -->
+
+Colonna 1...
+***
+Colonna 2...
+***
+Colonna 3...
+`;
+
+const LAYOUT_TITLE_COLS_3 = `
+---
+<!-- .slide: data-layout="title-cols-3" -->
+# Titolo principale
+Sottotitolo o descrizione breve.
+
+***
+Colonna 1...
+
+***
+Colonna 2...
+
+***
+Colonna 3...
+`;
+
+const LAYOUT_TITLE_GRID_4 = `
+---
+<!-- .slide: data-layout="title-grid-4" -->
+# Titolo sezione
+Sottotitolo o testo introduttivo.
+
+***
+Punto 1 o card 1
+
+***
+Punto 2 o card 2
+
+***
+Punto 3 o card 3
+
+***
+Punto 4 o card 4
+`;
+
 
 export default function InsertToolbar({ projectInfo, onInsert }: InsertToolbarProps) {
   // -----------------------------------------------------
@@ -69,49 +116,77 @@ export default function InsertToolbar({ projectInfo, onInsert }: InsertToolbarPr
   }
 
   // -----------------------------------------------------
-  // Toolbar buttons (static snippets)
+  // Toolbar sections (grouped buttons)
   // -----------------------------------------------------
-  const buttons = [
+  const sections: Array<{
+    title: string;
+    buttons: Array<{
+      label: string;
+      icon: JSX.Element;
+      snippet?: string;
+      onClick?: () => void;
+    }>;
+  }> = [
     {
-      label: "New Slide (---)",
-      icon: <Plus size={18} />,
-      snippet: "\n---\n# Slide Title\n\nSlide content\n",
+      title: "Slide",
+      buttons: [
+        {
+          label: "New Slide (---)",
+          icon: <Plus size={18} />,
+          snippet: "\n---\n# Slide Title\n\nSlide content\n",
+        },
+        {
+          label: "Sub-slide (--)",
+          icon: <CornerDownRight size={18} />,
+          snippet: "\n--\n## Subslide Title\n\nSubslide content\n",
+        },
+      ],
     },
     {
-      label: "Sub-slide (--)",
-      icon: <CornerDownRight size={18} />,
-      snippet: "\n--\n## Subslide Title\n\nSubslide content\n",
+      title: "Testo",
+      buttons: [
+        { label: "Heading 1 (#)", icon: <Type size={18} />, snippet: "# " },
+        {
+          label: "Bullet List (-)",
+          icon: <List size={18} />,
+          snippet: "- Item 1\n- Item 2\n- Item 3\n",
+        },
+        {
+          label: "Numbered List (1.)",
+          icon: <ListOrdered size={18} />,
+          snippet: "1. First\n2. Second\n3. Third\n",
+        },
+        { label: "Quote Block", icon: <Quote size={18} />, snippet: "> Quote here\n>" },
+        {
+          label: "Speaker Note",
+          icon: <MessageSquare size={18} />,
+          snippet: "Note:\nSpeaker notes here...\n",
+        },
+        {
+          label: "Code Block",
+          icon: <Code2 size={18} />,
+          snippet: "```\nconsole.log('Hello');\n```",
+        },
+      ],
     },
-    { label: "Heading 1 (#)", icon: <Type size={18} />, snippet: "# " },
     {
-      label: "Bullet List (-)",
-      icon: <List size={18} />,
-      snippet: "- Item 1\n- Item 2\n- Item 3\n",
+      title: "Layout",
+      buttons: [
+        { label: "Title + 2 Cols", icon: <Columns size={18} />, snippet: LAYOUT_TITLE_2COLS },
+        { label: "3 Cols", icon: <Columns size={18} />, snippet: LAYOUT_COLS_3 },
+        { label: "Title + 3 Cols", icon: <LayoutGrid size={18} />, snippet: LAYOUT_TITLE_COLS_3 },
+        { label: "Title + Grid 2x2", icon: <LayoutGrid size={18} />, snippet: LAYOUT_TITLE_GRID_4 },
+      ],
     },
     {
-      label: "Numbered List (1.)",
-      icon: <ListOrdered size={18} />,
-      snippet: "1. First\n2. Second\n3. Third\n",
-    },
-    { label: "Quote Block", icon: <Quote size={18} />, snippet: "> Quote here\n>" },
-    {
-      label: "Speaker Note",
-      icon: <MessageSquare size={18} />,
-      snippet: "Note:\nSpeaker notes here...\n",
-    },
-    {
-      label: "Code Block",
-      icon: <Code2 size={18} />,
-      snippet: "```\nconsole.log('Hello');\n```",
-    },
-
-    // -----------------------------------------------------
-    // NEW LAYOUT BUTTON: Title + Two Columns
-    // -----------------------------------------------------
-    {
-      label: "Title + Two Columns",
-      icon: <Columns size={18} />,
-      snippet: LAYOUT_TITLE_2COLS,
+      title: "Media",
+      buttons: [
+        {
+          label: "Insert Image",
+          icon: <ImageIcon size={18} />,
+          onClick: handleInsertImage,
+        },
+      ],
     },
   ];
 
@@ -131,141 +206,97 @@ export default function InsertToolbar({ projectInfo, onInsert }: InsertToolbarPr
         position: "relative",
       }}
     >
-      {/* Static snippet buttons */}
-      {buttons.map((b) => (
-        <div key={b.label} style={{ position: "relative", overflow: "visible" }}>
+      {sections.map((section) => (
+        <div key={section.title} style={{ width: "100%" }}>
           <div
-            className="toolbar-tooltip"
             style={{
-              position: "absolute",
-              left: "48px",
-              top: "50%",
-              transform: "translateY(-50%) translateX(0)",
-              background: "#2b2e34",
-              color: "#eaeaea",
-              padding: "4px 8px",
-              fontSize: 12,
-              borderRadius: 6,
-              opacity: 0,
-              pointerEvents: "none",
-              transition: "opacity 0.15s ease, transform 0.15s ease",
-              whiteSpace: "nowrap",
-              boxShadow: "0 2px 6px rgba(0,0,0,0.3)",
-              zIndex: 100,
+              fontSize: 11,
+              textTransform: "uppercase",
+              letterSpacing: 0.6,
+              color: "#9ba0aa",
+              alignSelf: "flex-start",
+              paddingLeft: 4,
+              marginBottom: 4,
             }}
           >
-            {b.label}
+            {section.title}
           </div>
 
-          <button
-            onClick={() => onInsert(b.snippet)}
-            onMouseEnter={(e) => {
-              const tooltip = e.currentTarget.parentElement?.querySelector(
-                ".toolbar-tooltip"
-              ) as HTMLDivElement | null;
+          {section.buttons.map((b) => (
+            <div key={b.label} style={{ position: "relative", overflow: "visible", marginBottom: 6 }}>
+              <div
+                className="toolbar-tooltip"
+                style={{
+                  position: "absolute",
+                  left: "48px",
+                  top: "50%",
+                  transform: "translateY(-50%) translateX(0)",
+                  background: "#2b2e34",
+                  color: "#eaeaea",
+                  padding: "4px 8px",
+                  fontSize: 12,
+                  borderRadius: 6,
+                  opacity: 0,
+                  pointerEvents: "none",
+                  transition: "opacity 0.15s ease, transform 0.15s ease",
+                  whiteSpace: "nowrap",
+                  boxShadow: "0 2px 6px rgba(0,0,0,0.3)",
+                  zIndex: 100,
+                }}
+              >
+                {b.label}
+              </div>
 
-              if (tooltip) {
-                tooltip.style.opacity = "1";
-                tooltip.style.transform = "translateY(-50%) translateX(4px)";
-              }
-              e.currentTarget.style.background = "#3a3d45";
-            }}
-            onMouseLeave={(e) => {
-              const tooltip = e.currentTarget.parentElement?.querySelector(
-                ".toolbar-tooltip"
-              ) as HTMLDivElement | null;
+              <button
+                onClick={() => {
+                  if (b.onClick) {
+                    b.onClick();
+                  } else if (b.snippet) {
+                    onInsert(b.snippet);
+                  }
+                }}
+                onMouseEnter={(e) => {
+                  const tooltip = e.currentTarget.parentElement?.querySelector(
+                    ".toolbar-tooltip"
+                  ) as HTMLDivElement | null;
 
-              if (tooltip) {
-                tooltip.style.opacity = "0";
-                tooltip.style.transform = "translateY(-50%) translateX(0)";
-              }
-              e.currentTarget.style.background = "#2b2e34";
-            }}
-            style={{
-              width: 36,
-              height: 36,
-              borderRadius: 8,
-              background: "#2b2e34",
-              color: "#eaeaea",
-              border: "none",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              cursor: "pointer",
-              transition: "background 0.2s",
-            }}
-          >
-            {b.icon}
-          </button>
+                  if (tooltip) {
+                    tooltip.style.opacity = "1";
+                    tooltip.style.transform = "translateY(-50%) translateX(4px)";
+                  }
+                  e.currentTarget.style.background = "#3a3d45";
+                }}
+                onMouseLeave={(e) => {
+                  const tooltip = e.currentTarget.parentElement?.querySelector(
+                    ".toolbar-tooltip"
+                  ) as HTMLDivElement | null;
+
+                  if (tooltip) {
+                    tooltip.style.opacity = "0";
+                    tooltip.style.transform = "translateY(-50%) translateX(0)";
+                  }
+                  e.currentTarget.style.background = "#2b2e34";
+                }}
+                style={{
+                  width: 36,
+                  height: 36,
+                  borderRadius: 8,
+                  background: "#2b2e34",
+                  color: "#eaeaea",
+                  border: "none",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  cursor: "pointer",
+                  transition: "background 0.2s",
+                }}
+              >
+                {b.icon}
+              </button>
+            </div>
+          ))}
         </div>
       ))}
-
-      {/* Insert image */}
-      <div style={{ position: "relative", overflow: "visible" }}>
-        <div
-          className="toolbar-tooltip"
-          style={{
-            position: "absolute",
-            left: "48px",
-            top: "50%",
-            transform: "translateY(-50%) translateX(0)",
-            background: "#2b2e34",
-            color: "#eaeaea",
-            padding: "4px 8px",
-            fontSize: 12,
-            borderRadius: 6,
-            opacity: 0,
-            pointerEvents: "none",
-            transition: "opacity 0.15s ease, transform 0.15s ease",
-            whiteSpace: "nowrap",
-            boxShadow: "0 2px 6px rgba(0,0,0,0.3)",
-            zIndex: 100,
-          }}
-        >
-          Insert Image
-        </div>
-
-        <button
-          onClick={handleInsertImage}
-          onMouseEnter={(e) => {
-            const tooltip = e.currentTarget.parentElement?.querySelector(
-              ".toolbar-tooltip"
-            ) as HTMLDivElement | null;
-
-            if (tooltip) {
-              tooltip.style.opacity = "1";
-              tooltip.style.transform = "translateY(-50%) translateX(4px)";
-            }
-            e.currentTarget.style.background = "#3a3d45";
-          }}
-          onMouseLeave={(e) => {
-            const tooltip = e.currentTarget.parentElement?.querySelector(
-              ".toolbar-tooltip"
-            ) as HTMLDivElement | null;
-
-            if (tooltip) {
-              tooltip.style.opacity = "0";
-              tooltip.style.transform = "translateY(-50%) translateX(0)";
-            }
-            e.currentTarget.style.background = "#2b2e34";
-          }}
-          style={{
-            width: 36,
-            height: 36,
-            borderRadius: 8,
-            background: "#2b2e34",
-            color: "#eaeaea",
-            border: "none",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            cursor: "pointer",
-            transition: "background 0.2s",
-          }}
-        >
-          <ImageIcon size={18} />
-        </button>
-      </div>
     </div>
   );
 }

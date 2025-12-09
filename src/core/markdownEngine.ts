@@ -1,49 +1,63 @@
 // src/core/markdownEngine.ts
 // -------------------------------------------------------------
 // Unified Markdown Engine
+// -------------------------------------------------------------
 // - Splits Markdown into slides
+// - Detects custom slide layouts via <!-- .slide: data-layout="..." -->
+// - Handles column separator (***)
 // - Converts Markdown → HTML
-// - Rewrites <img src="..."> to project:// ONLY during preview
-//   NOT during export (avoids broken HTML/PDF)
+// - Rewrites local images to project:// ONLY during preview
 // -------------------------------------------------------------
 
 /**
- * Returns true if we are exporting (HTML or PDF)
- * In export mode we MUST NOT rewrite images to project://
+ * Returns true if we are exporting (HTML/PDF)
  */
 function isExportMode(): boolean {
   return (window as any).__TAURI_EXPORT_MODE__ === true;
 }
 
 /**
- * -------------------------------------------------------------
- * Helper: rewrite image URLs in HTML → project://...
- * Used ONLY during preview (never during export)
- * -------------------------------------------------------------
+ * Rewrite <img src> ONLY in preview mode
  */
 function rewriteImageSources(html: string): string {
-  // If exporting → DO NOT TOUCH ANYTHING
   if (isExportMode()) return html;
 
   const imgRegex = /<img([^>]*?)src="([^"]+)"([^>]*)>/g;
 
   return html.replace(imgRegex, (full, before, src, after) => {
-    // Skip rewriting:
     if (
-      src.startsWith("http://") ||
-      src.startsWith("https://") ||
+      src.startsWith("http") ||
       src.startsWith("data:") ||
       src.startsWith("project://")
     ) {
       return full;
     }
 
-    // Only rewrite relative paths
     const cleaned = src.replace(/^\.\//, "");
-    const rewritten = `project://${cleaned}`;
-
-    return `<img${before}src="${rewritten}"${after}>`;
+    return `<img${before}src="project://${cleaned}"${after}>`;
   });
+}
+
+/**
+ * -------------------------------------------------------------
+ * Column split logic
+ * -------------------------------------------------------------
+ */
+export function splitColumns(md: string): string[] {
+  return md.split(/\n\*\*\*\n/); // split at line with ***
+}
+
+/**
+ * -------------------------------------------------------------
+ * Detect layout via comment:
+ * <!-- .slide: data-layout="two-columns" -->
+ * -------------------------------------------------------------
+ */
+function detectLayout(md: string): string | null {
+  const layoutComment = md.match(
+    /<!--\s*\.slide:\s*data-layout="([^"]+)"\s*-->/
+  );
+  return layoutComment ? layoutComment[1] : null;
 }
 
 import { unified } from "unified";
@@ -55,12 +69,13 @@ import remarkBreaks from "remark-breaks";
 
 /**
  * -------------------------------------------------------------
- * 1) Split raw markdown into slides
+ * 1) Split Markdown into slides (--- / --)
  * -------------------------------------------------------------
  */
 export function splitSlides(md: string): string[][] {
   const lines = md.split(/\r?\n/);
   const slides: string[][] = [];
+
   let currentH: string[] = [];
   let currentV: string[] = [];
 
@@ -95,7 +110,7 @@ export function splitSlides(md: string): string[][] {
 
 /**
  * -------------------------------------------------------------
- * 2) Convert a single Markdown block to HTML
+ * 2) Markdown block → HTML
  * -------------------------------------------------------------
  */
 export async function mdToHtml(md: string): Promise<string> {
@@ -107,28 +122,160 @@ export async function mdToHtml(md: string): Promise<string> {
     .use(rehypeStringify)
     .process(md);
 
-  let html = String(file.value);
-
-  // Apply project:// rewrite ONLY during preview
-  html = rewriteImageSources(html);
-
-  return html;
+  return rewriteImageSources(String(file.value));
 }
 
 /**
  * -------------------------------------------------------------
- * 3) Convert all slides to HTML (structured)
+ * 3) Convert slide structure → HTML with layouts
  * -------------------------------------------------------------
  */
-export async function convertSlidesToHtml(slides: string[][]): Promise<string[][]> {
-  const out: string[][] = [];
+export async function convertSlidesToHtml(
+  slides: string[][]
+): Promise<Array<Array<{ html: string; layout: string | null }>>> {
+  const out: Array<Array<{ html: string; layout: string | null }>> = [];
 
   for (const horizontal of slides) {
-    const verticalHtml: string[] = [];
+    const verticalHtml: Array<{ html: string; layout: string | null }> = [];
 
     for (const vertical of horizontal) {
-      const html = await mdToHtml(vertical);
-      verticalHtml.push(html);
+      const layout = detectLayout(vertical);
+
+      // ---------------------------------------------------------
+      // LAYOUT: TWO COLUMNS (title + two columns below)
+      // ---------------------------------------------------------
+      if (layout === "two-columns") {
+        const parts = splitColumns(vertical);
+
+        const leftRaw = parts[0] || "";
+        const rightRaw = parts[1] || "";
+
+        // --- ESTRAZIONE TITOLO ---
+        const titleMatch = leftRaw.match(/^#\s+(.+)$/m);
+        const title = titleMatch ? titleMatch[1].trim() : "";
+
+        // Rimuovi la riga del titolo dalla colonna sinistra
+        const leftBody = titleMatch
+          ? leftRaw.replace(titleMatch[0], "").trim()
+          : leftRaw;
+
+        // Converti markdown → HTML
+        const leftHtml = await mdToHtml(leftBody);
+        const rightHtml = await mdToHtml(rightRaw);
+
+        const html = `<div class="layout title">
+    <div class="title-heading slot">${title}</div>
+    <div class="title-content cols cols-2">
+        <div class="slot">${leftHtml}</div>
+        <div class="slot">${rightHtml}</div>
+    </div>
+</div>`;
+
+        verticalHtml.push({ html, layout: "two-columns" });
+        continue;
+      }
+
+      // ---------------------------------------------------------
+      // LAYOUT: COLS-3 (three equal columns)
+      // ---------------------------------------------------------
+      if (layout === "cols-3") {
+        const parts = splitColumns(vertical);
+        const [c1, c2, c3] = await Promise.all([
+          mdToHtml(parts[0] || ""),
+          mdToHtml(parts[1] || ""),
+          mdToHtml(parts[2] || ""),
+        ]);
+
+        const html = `<div class="layout cols-3">
+  <div class="slot">${c1}</div>
+  <div class="slot">${c2}</div>
+  <div class="slot">${c3}</div>
+</div>`;
+
+        verticalHtml.push({ html, layout: "cols-3" });
+        continue;
+      }
+
+      // ---------------------------------------------------------
+      // LAYOUT: TITLE + 3 COLUMNS
+      // ---------------------------------------------------------
+      if (layout === "title-cols-3") {
+        const parts = splitColumns(vertical);
+        const titleMatch = (parts[0] || "").match(/^#\s+(.+)$/m);
+        const title = titleMatch ? titleMatch[1].trim() : "";
+        const intro = titleMatch
+          ? (parts[0] || "").replace(titleMatch[0], "").trim()
+          : parts[0] || "";
+
+        const introHtml = await mdToHtml(intro);
+        const cols = await Promise.all([
+          mdToHtml(parts[1] || ""),
+          mdToHtml(parts[2] || ""),
+          mdToHtml(parts[3] || ""),
+        ]);
+
+        const html = `<div class="layout title-cols-3">
+  <div class="title-heading slot">${title}</div>
+  <div class="title-intro slot">${introHtml}</div>
+  <div class="title-cols-3-grid">
+    <div class="slot">${cols[0]}</div>
+    <div class="slot">${cols[1]}</div>
+    <div class="slot">${cols[2]}</div>
+  </div>
+</div>`;
+
+        verticalHtml.push({ html, layout: "title-cols-3" });
+        continue;
+      }
+
+      // ---------------------------------------------------------
+      // LAYOUT: TITLE + GRID 2x2 (4 cards)
+      // ---------------------------------------------------------
+      if (layout === "title-grid-4") {
+        const parts = splitColumns(vertical);
+        const titleMatch = (parts[0] || "").match(/^#\s+(.+)$/m);
+        const title = titleMatch ? titleMatch[1].trim() : "";
+        const intro = titleMatch
+          ? (parts[0] || "").replace(titleMatch[0], "").trim()
+          : parts[0] || "";
+
+        const introHtml = await mdToHtml(intro);
+        const slots = await Promise.all([
+          mdToHtml(parts[1] || ""),
+          mdToHtml(parts[2] || ""),
+          mdToHtml(parts[3] || ""),
+          mdToHtml(parts[4] || ""),
+        ]);
+
+        const html = `<div class="layout title-grid-4">
+  <div class="title-heading slot">${title}</div>
+  <div class="title-intro slot">${introHtml}</div>
+  <div class="title-grid-4-grid">
+    <div class="slot">${slots[0]}</div>
+    <div class="slot">${slots[1]}</div>
+    <div class="slot">${slots[2]}</div>
+    <div class="slot">${slots[3]}</div>
+  </div>
+</div>`;
+
+        verticalHtml.push({ html, layout: "title-grid-4" });
+        continue;
+      }
+
+      // ---------------------------------------------------------
+      // LAYOUT: IMAGE FULL (hero image + caption)
+      // ---------------------------------------------------------
+      if (layout === "image-full") {
+        const body = await mdToHtml(vertical);
+        const html = `<div class="layout image-full">${body}</div>`;
+        verticalHtml.push({ html, layout: "image-full" });
+        continue;
+      }
+
+      // ---------------------------------------------------------
+      // DEFAULT: normal slide
+      // ---------------------------------------------------------
+      verticalHtml.push({ html: await mdToHtml(vertical), layout: null });
     }
 
     out.push(verticalHtml);
@@ -139,25 +286,28 @@ export async function convertSlidesToHtml(slides: string[][]): Promise<string[][
 
 /**
  * -------------------------------------------------------------
- * 4) High-level helper:
- *    Input: Raw markdown
- *    Output: Array of HTML slide sections
+ * 4) Markdown → Reveal <section> list
  * -------------------------------------------------------------
  */
 export async function markdownToSlidesHtml(md: string): Promise<string[]> {
-  const split = splitSlides(md);
-  const htmlNested = await convertSlidesToHtml(split);
+  const nested = await convertSlidesToHtml(splitSlides(md));
+  const out: string[] = [];
 
-  // Flatten into <section> wrappers
-  const final: string[] = [];
-  for (const group of htmlNested) {
+  for (const group of nested) {
     if (group.length === 1) {
-      final.push(`<section>${group[0]}</section>`);
+      const { html, layout } = group[0];
+      const layoutAttr = layout ? ` data-layout="${layout}"` : "";
+      out.push(`<section${layoutAttr}>${html}</section>`);
     } else {
-      const inner = group.map((v) => `<section>${v}</section>`).join("\n");
-      final.push(`<section>${inner}</section>`);
+      const sections = group
+        .map(({ html, layout }) => {
+          const layoutAttr = layout ? ` data-layout="${layout}"` : "";
+          return `<section${layoutAttr}>${html}</section>`;
+        })
+        .join("\n");
+      out.push(`<section>${sections}</section>`);
     }
   }
 
-  return final;
+  return out;
 }
