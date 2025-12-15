@@ -198,16 +198,25 @@ export default function InsertToolbar({ projectInfo, onInsert }: InsertToolbarPr
       style={{
         display: "flex",
         flexDirection: "column",
-        alignItems: "center",
-        gap: "10px",
-        paddingTop: 10,
+        alignItems: "stretch",
+        gap: 12,
+        padding: "8px 10px",
         height: "100%",
         overflow: "visible",
         position: "relative",
+        boxSizing: "border-box",
       }}
     >
       {sections.map((section) => (
-        <div key={section.title} style={{ width: "100%" }}>
+        <div
+          key={section.title}
+          style={{
+            width: "100%",
+            display: "flex",
+            flexDirection: "column",
+            gap: 6,
+          }}
+        >
           <div
             style={{
               fontSize: 11,
@@ -215,7 +224,7 @@ export default function InsertToolbar({ projectInfo, onInsert }: InsertToolbarPr
               letterSpacing: 0.6,
               color: "#9ba0aa",
               alignSelf: "flex-start",
-              paddingLeft: 4,
+              paddingLeft: 2,
               marginBottom: 4,
             }}
           >
@@ -279,6 +288,7 @@ export default function InsertToolbar({ projectInfo, onInsert }: InsertToolbarPr
                 }}
                 style={{
                   width: 36,
+                  minWidth: 36,
                   height: 36,
                   borderRadius: 8,
                   background: "#2b2e34",
