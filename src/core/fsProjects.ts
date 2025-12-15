@@ -89,7 +89,7 @@ export async function openExistingProject(): Promise<OpenedProject | null> {
 }
 
 // ---------------------------------------------------------
-// Import an image into <projectDir>/images/
+// Import an image into <projectDir>/assets/
 //
 // Returns: relative path to be used in Markdown.
 // ---------------------------------------------------------

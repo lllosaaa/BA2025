@@ -2,7 +2,7 @@
 // ---------------------------------------------------------------------
 // Toolbar used to insert Markdown snippets into the Monaco editor.
 // Supports importing an external image file, copying it into
-// the project's /images folder, and inserting a Markdown reference.
+// the project's /assets folder, and inserting a Markdown reference.
 // ---------------------------------------------------------------------
 
 import {
