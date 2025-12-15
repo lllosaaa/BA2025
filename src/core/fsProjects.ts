@@ -12,7 +12,6 @@ import { invoke } from "@tauri-apps/api/core";
 import { makeProjectInfo, loadSlides } from "./project";
 import type { OpenedProject } from "./types";
 import { exists } from "@tauri-apps/plugin-fs";
-import { addRecentFile } from "./recent";
 
 /**
  * Lets the user pick a base folder where the project will be created.
@@ -47,9 +46,6 @@ export async function createProjectAt(
   const info = await makeProjectInfo(projectDir);
   const content = await loadSlides(info);
 
-  // Add to recent projects
-  await addRecentFile(projectDir);
-
   return { info, content };
 }
 
@@ -81,9 +77,6 @@ export async function openExistingProject(): Promise<OpenedProject | null> {
 
   const info = await makeProjectInfo(dir);
   const content = await loadSlides(info);
-
-  // Add to recent list
-  await addRecentFile(dir);
 
   return { info, content };
 }
