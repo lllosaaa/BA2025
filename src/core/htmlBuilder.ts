@@ -200,7 +200,8 @@ export function buildPresentationHtml(
   const { title, theme, transition } = opts;
   const revealVersion = opts.revealVersion || DEFAULT_REVEAL_VERSION;
   const versionSegment = revealVersion ? `@${revealVersion}` : "";
-  const revealBase = `https://unpkg.com/reveal.js${versionSegment}/dist`;
+  const revealRoot = `https://unpkg.com/reveal.js${versionSegment}`;
+  const revealBase = `${revealRoot}/dist`;
 
   const customCssUrl = resolveResourceUrl(opts.customCss);
   const customJsUrl = resolveResourceUrl(opts.customJs);
@@ -211,7 +212,7 @@ export function buildPresentationHtml(
   const customJsTag = customJsUrl
     ? `\n    <script src="${customJsUrl}"></script>`
     : "";
-  const notesPluginTag = `\n    <script src="${revealBase}/plugin/notes/notes.js"></script>`;
+  const notesPluginTag = `\n    <script src="${revealRoot}/plugin/notes/notes.js"></script>`;
 
   return `<!doctype html>
 <html>
@@ -272,7 +273,8 @@ export function buildPreviewHtml(
   const theme = fm.theme ?? opts?.theme ?? "black";
   const revealVersion = opts?.revealVersion || DEFAULT_REVEAL_VERSION;
   const versionSegment = revealVersion ? `@${revealVersion}` : "";
-  const revealBase = `https://unpkg.com/reveal.js${versionSegment}/dist`;
+  const revealRoot = `https://unpkg.com/reveal.js${versionSegment}`;
+  const revealBase = `${revealRoot}/dist`;
   const customCssUrl = resolveResourceUrl(opts?.customCss);
   const customJsUrl = resolveResourceUrl(opts?.customJs);
   const customCssTag = customCssUrl
@@ -281,7 +283,7 @@ export function buildPreviewHtml(
   const customJsTag = customJsUrl
     ? `\n    <script src="${customJsUrl}"></script>`
     : "";
-  const notesPluginTag = `\n    <script src="${revealBase}/plugin/notes/notes.js"></script>`;
+  const notesPluginTag = `\n    <script src="${revealRoot}/plugin/notes/notes.js"></script>`;
 
   return `<!doctype html>
 <html>
