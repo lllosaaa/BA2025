@@ -7,6 +7,25 @@
 
 import { parseFrontmatter } from "./frontmatter";
 
+const DEFAULT_REVEAL_VERSION = "5.0.2";
+
+function resolveResourceUrl(path?: string | null): string | null {
+  if (!path) return null;
+  const trimmed = path.trim();
+  if (!trimmed) return null;
+
+  if (
+    /^https?:\/\//i.test(trimmed) ||
+    trimmed.startsWith("//") ||
+    trimmed.startsWith("project://")
+  ) {
+    return trimmed;
+  }
+
+  const cleaned = trimmed.replace(/^\.?\//, "");
+  return `project://${cleaned}`;
+}
+
 /**
  * Escape unsafe HTML characters.
  */
@@ -164,9 +183,29 @@ const LAYOUT_CSS = `
  */
 export function buildPresentationHtml(
   slidesHtml: string,
-  opts: { title: string; theme: string; transition: string }
+  opts: {
+    title: string;
+    theme: string;
+    transition: string;
+    revealVersion?: string;
+    customCss?: string;
+    customJs?: string;
+  }
 ) {
   const { title, theme, transition } = opts;
+  const revealVersion = opts.revealVersion || DEFAULT_REVEAL_VERSION;
+  const versionSegment = revealVersion ? `@${revealVersion}` : "";
+  const revealBase = `https://unpkg.com/reveal.js${versionSegment}/dist`;
+
+  const customCssUrl = resolveResourceUrl(opts.customCss);
+  const customJsUrl = resolveResourceUrl(opts.customJs);
+
+  const customCssTag = customCssUrl
+    ? `\n    <link rel="stylesheet" href="${customCssUrl}">`
+    : "";
+  const customJsTag = customJsUrl
+    ? `\n    <script src="${customJsUrl}"></script>`
+    : "";
 
   return `<!doctype html>
 <html>
@@ -175,8 +214,8 @@ export function buildPresentationHtml(
     <title>${escapeHtml(title)}</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 
-    <link rel="stylesheet" href="https://unpkg.com/reveal.js/dist/reveal.css">
-    <link rel="stylesheet" href="https://unpkg.com/reveal.js/dist/theme/${theme}.css">
+    <link rel="stylesheet" href="${revealBase}/reveal.css">
+    <link rel="stylesheet" href="${revealBase}/theme/${theme}.css">${customCssTag}
 
     <style>
       /* Layouts */
@@ -199,7 +238,7 @@ export function buildPresentationHtml(
       </div>
     </div>
 
-    <script src="https://unpkg.com/reveal.js/dist/reveal.js"></script>
+    <script src="${revealBase}/reveal.js"></script>${customJsTag}
     <script>
       Reveal.initialize({
         hash: true,
@@ -218,12 +257,23 @@ export function buildPresentationHtml(
  */
 export function buildPreviewHtml(
   slideHtml: string,
-  opts?: { title?: string; theme?: string }
+  opts?: { title?: string; theme?: string; revealVersion?: string; customCss?: string; customJs?: string }
 ) {
   const title = opts?.title ?? "Preview";
 
   const fm = parseFrontmatter(slideHtml).data || {};
   const theme = fm.theme ?? opts?.theme ?? "black";
+  const revealVersion = opts?.revealVersion || DEFAULT_REVEAL_VERSION;
+  const versionSegment = revealVersion ? `@${revealVersion}` : "";
+  const revealBase = `https://unpkg.com/reveal.js${versionSegment}/dist`;
+  const customCssUrl = resolveResourceUrl(opts?.customCss);
+  const customJsUrl = resolveResourceUrl(opts?.customJs);
+  const customCssTag = customCssUrl
+    ? `\n    <link rel="stylesheet" href="${customCssUrl}">`
+    : "";
+  const customJsTag = customJsUrl
+    ? `\n    <script src="${customJsUrl}"></script>`
+    : "";
 
   return `<!doctype html>
 <html>
@@ -232,8 +282,8 @@ export function buildPreviewHtml(
     <title>${escapeHtml(title)}</title>
     <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
 
-    <link rel="stylesheet" href="https://unpkg.com/reveal.js/dist/reveal.css">
-    <link rel="stylesheet" href="https://unpkg.com/reveal.js/dist/theme/${theme}.css">
+    <link rel="stylesheet" href="${revealBase}/reveal.css">
+    <link rel="stylesheet" href="${revealBase}/theme/${theme}.css">${customCssTag}
 
     <style>
       html, body { margin:0; padding:0; background:#111; }
@@ -258,7 +308,7 @@ export function buildPreviewHtml(
       <div class="slides">${slideHtml || ""}</div>
     </div>
 
-    <script src="https://unpkg.com/reveal.js/dist/reveal.js"></script>
+    <script src="${revealBase}/reveal.js"></script>${customJsTag}
     <script>${PREVIEW_SMALL_JS}</script>
 
     <script>

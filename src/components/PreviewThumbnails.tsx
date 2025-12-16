@@ -33,7 +33,15 @@ export type PreviewThumbnailsRef = { scrollToSlide: (i: number) => void };
 
 export default forwardRef<
   PreviewThumbnailsRef,
-  { code: string; title?: string; forceReloadKey?: number; theme?: string }
+  {
+    code: string;
+    title?: string;
+    forceReloadKey?: number;
+    theme?: string;
+    revealVersion?: string;
+    customCss?: string;
+    customJs?: string;
+  }
 >(function PreviewThumbnails(props, ref) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [selected, setSelected] = useState(0);
@@ -87,6 +95,9 @@ export default forwardRef<
         buildPreviewHtml(slideHtml, {
           title: props.title,
           theme: props.theme,
+          revealVersion: props.revealVersion,
+          customCss: props.customCss,
+          customJs: props.customJs,
         })
       );
 
@@ -98,7 +109,7 @@ export default forwardRef<
     return () => {
       cancelled = true;
     };
-  }, [slidesHtml, props.theme, props.title]);
+  }, [slidesHtml, props.theme, props.title, props.revealVersion, props.customCss, props.customJs]);
 
   // Expose scroll API
   useImperativeHandle(ref, () => ({

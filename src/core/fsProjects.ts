@@ -9,7 +9,7 @@ import { open, message } from "@tauri-apps/plugin-dialog";
 import { join } from "@tauri-apps/api/path";
 import { invoke } from "@tauri-apps/api/core";
 
-import { makeProjectInfo, loadSlides } from "./project";
+import { makeProjectInfo, loadSlides, loadMetadata } from "./project";
 import type { OpenedProject } from "./types";
 import { exists } from "@tauri-apps/plugin-fs";
 
@@ -44,9 +44,14 @@ export async function createProjectAt(
 
   // Load project info and slides
   const info = await makeProjectInfo(projectDir);
-  const content = await loadSlides(info);
-
-  return { info, content };
+  try {
+    const content = await loadSlides(info);
+    const metadata = await loadMetadata(info);
+    return { info, content, metadata };
+  } catch (err: any) {
+    console.error("Unable to read project files (create):", err);
+    return null;
+  }
 }
 
 /**
@@ -76,9 +81,17 @@ export async function openExistingProject(): Promise<OpenedProject | null> {
   await invoke("set_project_dir", { path: dir });
 
   const info = await makeProjectInfo(dir);
-  const content = await loadSlides(info);
-
-  return { info, content };
+  try {
+    const content = await loadSlides(info);
+    const metadata = await loadMetadata(info);
+    return { info, content, metadata };
+  } catch (err: any) {
+    await message(
+      `Unable to read project files:\n${err?.message ?? err}`,
+      { title: "Permission error" }
+    );
+    return null;
+  }
 }
 
 // ---------------------------------------------------------

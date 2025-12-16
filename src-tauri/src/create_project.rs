@@ -45,7 +45,8 @@ pub fn create_project(path: String) -> Result<String, String> {
 r#"---
 title: {title}
 author:
-theme: white
+theme: moon
+transition: fade
 date: {date}
 ---
 
@@ -73,6 +74,10 @@ More content for the second slide.
     let json_data = json!({
         "title": project_name,
         "theme": "moon",
+        "transition": "fade",
+        "reveal_version": "5.0.2",
+        "custom_css": "",
+        "custom_js": "",
         "author": "",
         "date": date_str
     });

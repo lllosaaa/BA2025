@@ -15,6 +15,25 @@ export interface ProjectInfo {
   metadataPath: string;
 }
 
+export interface ProjectMetadata {
+  title?: string;
+  author?: string;
+  theme?: string;
+  date?: string;
+  transition?: string;
+  reveal_version?: string;
+  custom_css?: string;
+  custom_js?: string;
+}
+
+const DEFAULT_METADATA: ProjectMetadata = {
+  theme: "moon",
+  transition: "fade",
+  reveal_version: "5.0.2",
+  custom_css: "",
+  custom_js: "",
+};
+
 export async function makeProjectInfo(projectDir: string): Promise<ProjectInfo> {
   return {
     projectDir,
@@ -38,6 +57,34 @@ export async function isValidProjectDir(dir: string): Promise<boolean> {
  */
 export async function loadSlides(info: ProjectInfo): Promise<string> {
   return await readTextFile(info.slidesPath);
+}
+
+/**
+ * Load metadata.json with sensible defaults.
+ */
+export async function loadMetadata(info: ProjectInfo): Promise<ProjectMetadata> {
+  try {
+    const hasFile = await exists(info.metadataPath);
+    if (!hasFile) return {};
+
+    const raw = await readTextFile(info.metadataPath);
+    const parsed = JSON.parse(raw) as ProjectMetadata;
+    return { ...DEFAULT_METADATA, ...parsed };
+  } catch {
+    // If missing or invalid, fall back to empty metadata to let frontmatter drive defaults
+    return {};
+  }
+}
+
+/**
+ * Save metadata.json, merging over defaults.
+ */
+export async function saveMetadata(
+  info: ProjectInfo,
+  metadata: ProjectMetadata
+): Promise<void> {
+  const payload = { ...DEFAULT_METADATA, ...metadata };
+  await writeTextFile(info.metadataPath, JSON.stringify(payload, null, 2));
 }
 
 /**

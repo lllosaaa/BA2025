@@ -10,6 +10,15 @@ import { markdownToSlidesHtml } from "../core/markdownEngine";
 import { mdxSectionToHtml } from "../core/mdxRuntime";
 import { buildPresentationHtml } from "../core/htmlBuilder";
 import RevealFrame from "./RevealFrame";
+import type { ProjectMetadata } from "../core/project";
+
+function coerceTitle(value: any, fallback: string): string {
+  if (typeof value === "string") {
+    const t = value.trim();
+    if (t.length > 0) return t;
+  }
+  return fallback;
+}
 
 // ----------------------------------------------------
 // MDX detection helper
@@ -38,15 +47,19 @@ export default function Preview({
   code,
   mode,
   theme,
+  metadata,
 }: {
   code: string;
   mode: "split" | "fullscreen";
   theme: string;
+  metadata?: ProjectMetadata;
 }) {
   const [iframeHtml, setIframeHtml] = useState("");
 
   const { data: fmData, content } = useMemo(() => parseFrontmatter(code), [code]);
-  const effectiveTheme = fmData?.theme ?? theme;
+  const effectiveTheme = metadata?.theme ?? fmData?.theme ?? theme;
+  const effectiveTransition = metadata?.transition ?? fmData?.transition ?? "slide";
+  const effectiveTitle = coerceTitle(fmData?.title, coerceTitle(metadata?.title, "Preview"));
   const isMDX = looksLikeMdx(code);
 
   useEffect(() => {
@@ -80,9 +93,12 @@ export default function Preview({
       // No inlineImages needed anymore.
 
       const html = buildPresentationHtml(rendered, {
-        title: fmData?.title ?? "Preview",
+        title: effectiveTitle,
         theme: effectiveTheme,
-        transition: fmData?.transition ?? "slide",
+        transition: effectiveTransition,
+        revealVersion: metadata?.reveal_version,
+        customCss: metadata?.custom_css,
+        customJs: metadata?.custom_js,
       });
 
       if (!cancelled) setIframeHtml(html);
@@ -92,7 +108,7 @@ export default function Preview({
     return () => {
       cancelled = true;
     };
-  }, [code, content, isMDX, effectiveTheme]);
+  }, [code, content, isMDX, effectiveTheme, effectiveTransition, effectiveTitle, metadata]);
 
   return (
     <div
