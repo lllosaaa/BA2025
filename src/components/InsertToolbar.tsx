@@ -160,12 +160,12 @@ export default function InsertToolbar({ projectInfo, onInsert }: InsertToolbarPr
         {
           label: "Speaker Note",
           icon: <MessageSquare size={18} />,
-          snippet: "Note:\nSpeaker notes here...\n",
+          snippet: "note:\nSpeaker notes here...\n",
         },
         {
           label: "Code Block",
           icon: <Code2 size={18} />,
-          snippet: "```\nconsole.log('Hello');\n```",
+          snippet: "```js {data-line-numbers}\nconsole.log('Hello');\n```",
         },
       ],
     },

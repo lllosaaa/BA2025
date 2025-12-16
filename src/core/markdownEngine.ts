@@ -88,6 +88,7 @@ import remarkRehype from "remark-rehype";
 import rehypeStringify from "rehype-stringify";
 import remarkGfm from "remark-gfm";
 import remarkBreaks from "remark-breaks";
+import { visit } from "unist-util-visit";
 
 /**
  * -------------------------------------------------------------
@@ -141,6 +142,32 @@ export async function mdToHtml(md: string): Promise<string> {
     .use(remarkGfm)
     .use(remarkBreaks)
     .use(remarkRehype)
+    .use(() => (tree: any) => {
+      // Add data-line-numbers to code blocks if missing to enable line numbers in Reveal Highlight
+      visit(tree, "element", (node: any) => {
+        if (node.tagName === "code" && node.properties) {
+          const hasAttr =
+            node.properties["data-line-numbers"] !== undefined ||
+            node.properties["dataLineNumbers"] !== undefined;
+
+          if (!hasAttr) {
+            node.properties["data-line-numbers"] = "";
+          }
+
+          // Propagate to parent <pre> if present
+          if (node.parent && node.parent.tagName === "pre") {
+            const p = node.parent;
+            if (!p.properties) p.properties = {};
+            if (
+              p.properties["data-line-numbers"] === undefined &&
+              p.properties["dataLineNumbers"] === undefined
+            ) {
+              p.properties["data-line-numbers"] = "";
+            }
+          }
+        }
+      });
+    })
     .use(rehypeStringify)
     .process(md);
 

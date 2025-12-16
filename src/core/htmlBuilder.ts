@@ -8,6 +8,83 @@
 import { parseFrontmatter } from "./frontmatter";
 
 const DEFAULT_REVEAL_VERSION = "5.0.2";
+const INLINE_NOTES_FALLBACK = `
+(function(){
+  const isTauri = typeof window.__TAURI__ !== 'undefined' || typeof window.__TAURI_IPC__ !== 'undefined';
+  if (!isTauri) return;
+
+  let overlay = null;
+
+  function currentNotesHtml() {
+    const notesEl = document.querySelector('.reveal .slides section.present aside.notes');
+    if (!notesEl) return '<em>No notes</em>';
+    return notesEl.innerHTML || '<em>No notes</em>';
+  }
+
+  function closeOverlay() {
+    if (overlay) {
+      overlay.remove();
+      overlay = null;
+    }
+  }
+
+  function openOverlay() {
+    closeOverlay();
+    overlay = document.createElement('div');
+    overlay.setAttribute('data-notes-overlay', 'true');
+    overlay.style.position = 'fixed';
+    overlay.style.right = '16px';
+    overlay.style.bottom = '16px';
+    overlay.style.width = '360px';
+    overlay.style.maxWidth = '90vw';
+    overlay.style.maxHeight = '55vh';
+    overlay.style.background = 'rgba(12,12,18,0.9)';
+    overlay.style.color = '#fff';
+    overlay.style.border = '1px solid rgba(255,255,255,0.1)';
+    overlay.style.borderRadius = '10px';
+    overlay.style.boxShadow = '0 10px 30px rgba(0,0,0,0.5)';
+    overlay.style.zIndex = '9999';
+    overlay.style.backdropFilter = 'blur(4px)';
+    overlay.style.display = 'flex';
+    overlay.style.flexDirection = 'column';
+
+    overlay.innerHTML = '<div style="padding:10px 12px;border-bottom:1px solid rgba(255,255,255,0.08);display:flex;align-items:center;justify-content:space-between;font-weight:700;">Notes <button aria-label="Close notes" style="background:none;border:none;color:#bbb;font-size:14px;cursor:pointer;">×</button></div><div class="note-body" style="padding:12px; overflow:auto; font-size:14px; line-height:1.5; color:#e8e8e8;"></div>';
+
+    const body = overlay.querySelector('.note-body');
+    if (body) body.innerHTML = currentNotesHtml();
+
+    const closeBtn = overlay.querySelector('button');
+    if (closeBtn) closeBtn.addEventListener('click', closeOverlay);
+
+    document.body.appendChild(overlay);
+  }
+
+  function toggleOverlay() {
+    if (overlay) {
+      closeOverlay();
+    } else {
+      openOverlay();
+    }
+  }
+
+  function refreshIfOpen() {
+    if (!overlay) return;
+    const body = overlay.querySelector('.note-body');
+    if (body) body.innerHTML = currentNotesHtml();
+  }
+
+  document.addEventListener('keydown', function(ev) {
+    if ((ev.key === 's' || ev.key === 'S') && !ev.ctrlKey && !ev.metaKey && !ev.altKey) {
+      ev.preventDefault();
+      toggleOverlay();
+    }
+  });
+
+  if (window.Reveal && Reveal.on) {
+    Reveal.on('slidechanged', refreshIfOpen);
+    Reveal.on('ready', refreshIfOpen);
+  }
+})();`;
 
 function resolveResourceUrl(path?: string | null): string | null {
   if (!path) return null;
@@ -213,6 +290,9 @@ export function buildPresentationHtml(
     ? `\n    <script src="${customJsUrl}"></script>`
     : "";
   const notesPluginTag = `\n    <script src="${revealRoot}/plugin/notes/notes.js"></script>`;
+  const highlightCssTag = `\n    <link rel="stylesheet" href="${revealRoot}/plugin/highlight/monokai.css">` +
+    `\n    <link rel="stylesheet" href="${revealRoot}/plugin/highlight/line-numbers.css">`;
+  const highlightJsTag = `\n    <script src="${revealRoot}/plugin/highlight/highlight.js"></script>`;
 
   return `<!doctype html>
 <html>
@@ -222,7 +302,7 @@ export function buildPresentationHtml(
     <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 
     <link rel="stylesheet" href="${revealBase}/reveal.css">
-    <link rel="stylesheet" href="${revealBase}/theme/${theme}.css">${customCssTag}
+    <link rel="stylesheet" href="${revealBase}/theme/${theme}.css">${highlightCssTag}${customCssTag}
 
     <style>
       /* Layouts */
@@ -245,15 +325,19 @@ export function buildPresentationHtml(
       </div>
     </div>
 
-    <script src="${revealBase}/reveal.js"></script>${notesPluginTag}${customJsTag}
+    <script src="${revealBase}/reveal.js"></script>${notesPluginTag}${highlightJsTag}${customJsTag}
     <script>
+      const revealPlugins = [];
+      if (typeof RevealNotes !== "undefined") revealPlugins.push(RevealNotes);
+      if (typeof RevealHighlight !== "undefined") revealPlugins.push(RevealHighlight);
       Reveal.initialize({
         hash: true,
         transition: "${transition}",
         center: false,
-        plugins: (typeof RevealNotes !== "undefined") ? [RevealNotes] : []
+        plugins: revealPlugins
       });
     </script>
+    <script>${INLINE_NOTES_FALLBACK}</script>
   </body>
 </html>`;
 }
@@ -284,6 +368,9 @@ export function buildPreviewHtml(
     ? `\n    <script src="${customJsUrl}"></script>`
     : "";
   const notesPluginTag = `\n    <script src="${revealRoot}/plugin/notes/notes.js"></script>`;
+  const highlightCssTag = `\n    <link rel="stylesheet" href="${revealRoot}/plugin/highlight/monokai.css">` +
+    `\n    <link rel="stylesheet" href="${revealRoot}/plugin/highlight/line-numbers.css">`;
+  const highlightJsTag = `\n    <script src="${revealRoot}/plugin/highlight/highlight.js"></script>`;
 
   return `<!doctype html>
 <html>
@@ -293,7 +380,7 @@ export function buildPreviewHtml(
     <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
 
     <link rel="stylesheet" href="${revealBase}/reveal.css">
-    <link rel="stylesheet" href="${revealBase}/theme/${theme}.css">${customCssTag}
+    <link rel="stylesheet" href="${revealBase}/theme/${theme}.css">${highlightCssTag}${customCssTag}
 
     <style>
       html, body { margin:0; padding:0; background:#111; }
@@ -318,20 +405,24 @@ export function buildPreviewHtml(
       <div class="slides">${slideHtml || ""}</div>
     </div>
 
-    <script src="${revealBase}/reveal.js"></script>${notesPluginTag}${customJsTag}
+    <script src="${revealBase}/reveal.js"></script>${notesPluginTag}${highlightJsTag}${customJsTag}
     <script>${PREVIEW_SMALL_JS}</script>
+    <script>${INLINE_NOTES_FALLBACK}</script>
 
     <script>
       (function init(){
         if (!window.Reveal) return;
         function safeInit() {
           try {
+            const plugins = [];
+            if (typeof RevealNotes !== "undefined") plugins.push(RevealNotes);
+            if (typeof RevealHighlight !== "undefined") plugins.push(RevealHighlight);
             Reveal.initialize({
               hash:false, controls:false, progress:false, keyboard:false,
               overview:false, touch:false, fragments:false, autoAnimate:false,
               autoSlide:false, transition:'none', slideNumber:false,
               autoPlayMedia:false, minScale:0.0,
-              plugins: (typeof RevealNotes !== "undefined") ? [RevealNotes] : []
+              plugins
             });
           } catch(e) {}
         }
