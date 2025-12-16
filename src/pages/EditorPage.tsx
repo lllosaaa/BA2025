@@ -22,6 +22,8 @@ import { parseFrontmatter } from "../core/frontmatter";
 import { updateFrontmatterKey } from "../core/frontmatterUpdate";
 import type { ProjectInfo } from "../core/project";
 
+const CUSTOM_CSS_PATH = "project://assets/custom.css";
+
 function coerceTitle(value: any, fallback: string): string {
   if (typeof value === "string") {
     const t = value.trim();
@@ -72,6 +74,7 @@ export default function EditorPage({ initialContent, projectInfo, projectMetadat
   const [isExporting, setIsExporting] = useState<boolean>(false);
   const [isDragging, setIsDragging] = useState(false);
   const isPreviewTab = tab === "preview";
+  const customCssEnabled = (metadata.custom_css ?? "").includes("assets/custom.css");
 
   const initialTheme = resolvedMetadata.theme ?? initialFM.theme ?? "black";
   const [theme, setTheme] = useState<string>(initialTheme);
@@ -86,6 +89,7 @@ export default function EditorPage({ initialContent, projectInfo, projectMetadat
 
   const frontmatter = parseFrontmatter(code).data;
   const fmTitle = coerceTitle(frontmatter.title, coerceTitle(metadata.title, "Presentation"));
+  const themeSelectValue = customCssEnabled ? "custom" : theme;
 
   // ----------------------------------------------------
   // FIX #1 — Build HTML for export WITHOUT project://
@@ -119,8 +123,24 @@ export default function EditorPage({ initialContent, projectInfo, projectMetadat
   // Theme change → update frontmatter
   // ----------------------------------------------------
   function handleThemeChange(newTheme: string) {
+    if (newTheme === "custom") {
+      const baseTheme = "white";
+      setTheme(baseTheme);
+      setMetadata((prev) => ({
+        ...prev,
+        theme: baseTheme,
+        custom_css: CUSTOM_CSS_PATH,
+      }));
+      setCode((prev) => updateFrontmatterKey(prev, "theme", baseTheme));
+      return;
+    }
+
     setTheme(newTheme);
-    setMetadata((prev) => ({ ...prev, theme: newTheme }));
+    setMetadata((prev) => ({
+      ...prev,
+      theme: newTheme,
+      custom_css: "",
+    }));
     setCode((prev) => updateFrontmatterKey(prev, "theme", newTheme));
   }
 
@@ -346,7 +366,7 @@ export default function EditorPage({ initialContent, projectInfo, projectMetadat
             <select
               id="themeSelect"
               className="control-select"
-              value={theme}
+              value={themeSelectValue}
               onChange={(e) => handleThemeChange(e.target.value)}
             >
               <option value="black">Black</option>
@@ -356,6 +376,7 @@ export default function EditorPage({ initialContent, projectInfo, projectMetadat
               <option value="simple">Simple</option>
               <option value="serif">Serif</option>
               <option value="solarized">Solarized</option>
+              <option value="custom">Custom (assets/custom.css)</option>
             </select>
           </div>
 
