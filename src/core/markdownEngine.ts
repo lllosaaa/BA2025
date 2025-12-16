@@ -60,6 +60,28 @@ function detectLayout(md: string): string | null {
   return layoutComment ? layoutComment[1] : null;
 }
 
+/**
+ * Extract presenter notes from a slide.
+ * Looks for the first line starting with "Note:" and treats everything after as notes.
+ */
+function extractNotes(md: string): { body: string; notes: string | null } {
+  const lines = md.split(/\r?\n/);
+  const idx = lines.findIndex((l) => l.trim().toLowerCase().startsWith("note:"));
+
+  if (idx === -1) {
+    return { body: md, notes: null };
+  }
+
+  const body = lines.slice(0, idx).join("\n").trimEnd();
+  const notesText = lines
+    .slice(idx)
+    .join("\n")
+    .replace(/^note:\s*/i, "");
+
+  return { body, notes: notesText.trim() ? notesText : null };
+}
+
+
 import { unified } from "unified";
 import remarkParse from "remark-parse";
 import remarkRehype from "remark-rehype";
@@ -139,13 +161,17 @@ export async function convertSlidesToHtml(
     const verticalHtml: Array<{ html: string; layout: string | null }> = [];
 
     for (const vertical of horizontal) {
-      const layout = detectLayout(vertical);
+      const { body, notes } = extractNotes(vertical);
+      const noteHtml = notes ? await mdToHtml(notes) : null;
+      const notePart = noteHtml ? `<aside class="notes">${noteHtml}</aside>` : "";
+
+      const layout = detectLayout(body);
 
       // ---------------------------------------------------------
       // LAYOUT: TWO COLUMNS (title + two columns below)
       // ---------------------------------------------------------
       if (layout === "two-columns") {
-        const parts = splitColumns(vertical);
+        const parts = splitColumns(body);
 
         const leftRaw = parts[0] || "";
         const rightRaw = parts[1] || "";
@@ -171,7 +197,7 @@ export async function convertSlidesToHtml(
     </div>
 </div>`;
 
-        verticalHtml.push({ html, layout: "two-columns" });
+        verticalHtml.push({ html: html + notePart, layout: "two-columns" });
         continue;
       }
 
@@ -179,7 +205,7 @@ export async function convertSlidesToHtml(
       // LAYOUT: COLS-3 (three equal columns)
       // ---------------------------------------------------------
       if (layout === "cols-3") {
-        const parts = splitColumns(vertical);
+        const parts = splitColumns(body);
         const [c1, c2, c3] = await Promise.all([
           mdToHtml(parts[0] || ""),
           mdToHtml(parts[1] || ""),
@@ -192,7 +218,7 @@ export async function convertSlidesToHtml(
   <div class="slot">${c3}</div>
 </div>`;
 
-        verticalHtml.push({ html, layout: "cols-3" });
+        verticalHtml.push({ html: html + notePart, layout: "cols-3" });
         continue;
       }
 
@@ -200,7 +226,7 @@ export async function convertSlidesToHtml(
       // LAYOUT: TITLE + 3 COLUMNS
       // ---------------------------------------------------------
       if (layout === "title-cols-3") {
-        const parts = splitColumns(vertical);
+        const parts = splitColumns(body);
         const titleMatch = (parts[0] || "").match(/^#\s+(.+)$/m);
         const title = titleMatch ? titleMatch[1].trim() : "";
         const intro = titleMatch
@@ -224,7 +250,7 @@ export async function convertSlidesToHtml(
   </div>
 </div>`;
 
-        verticalHtml.push({ html, layout: "title-cols-3" });
+        verticalHtml.push({ html: html + notePart, layout: "title-cols-3" });
         continue;
       }
 
@@ -232,7 +258,7 @@ export async function convertSlidesToHtml(
       // LAYOUT: TITLE + GRID 2x2 (4 cards)
       // ---------------------------------------------------------
       if (layout === "title-grid-4") {
-        const parts = splitColumns(vertical);
+        const parts = splitColumns(body);
         const titleMatch = (parts[0] || "").match(/^#\s+(.+)$/m);
         const title = titleMatch ? titleMatch[1].trim() : "";
         const intro = titleMatch
@@ -258,7 +284,7 @@ export async function convertSlidesToHtml(
   </div>
 </div>`;
 
-        verticalHtml.push({ html, layout: "title-grid-4" });
+        verticalHtml.push({ html: html + notePart, layout: "title-grid-4" });
         continue;
       }
 
@@ -266,16 +292,17 @@ export async function convertSlidesToHtml(
       // LAYOUT: IMAGE FULL (hero image + caption)
       // ---------------------------------------------------------
       if (layout === "image-full") {
-        const body = await mdToHtml(vertical);
-        const html = `<div class="layout image-full">${body}</div>`;
-        verticalHtml.push({ html, layout: "image-full" });
+        const bodyHtml = await mdToHtml(body);
+        const html = `<div class="layout image-full">${bodyHtml}</div>`;
+        verticalHtml.push({ html: html + notePart, layout: "image-full" });
         continue;
       }
 
       // ---------------------------------------------------------
       // DEFAULT: normal slide
       // ---------------------------------------------------------
-      verticalHtml.push({ html: await mdToHtml(vertical), layout: null });
+      const defaultHtml = await mdToHtml(body);
+      verticalHtml.push({ html: defaultHtml + notePart, layout: null });
     }
 
     out.push(verticalHtml);

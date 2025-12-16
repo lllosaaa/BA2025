@@ -48,6 +48,11 @@ const LAYOUT_CSS = `
   padding: 1.5rem 3rem 2rem;
 }
 
+/* Hide presenter notes in slide view; visible only in speaker console */
+.reveal aside.notes {
+  display: none !important;
+}
+
 /* TITLE layout (one big title + two columns below) */
 .reveal section[data-layout="two-columns"] .layout.title {
   padding: 1.5rem 3rem 2rem;
@@ -206,6 +211,7 @@ export function buildPresentationHtml(
   const customJsTag = customJsUrl
     ? `\n    <script src="${customJsUrl}"></script>`
     : "";
+  const notesPluginTag = `\n    <script src="${revealBase}/plugin/notes/notes.js"></script>`;
 
   return `<!doctype html>
 <html>
@@ -238,12 +244,13 @@ export function buildPresentationHtml(
       </div>
     </div>
 
-    <script src="${revealBase}/reveal.js"></script>${customJsTag}
+    <script src="${revealBase}/reveal.js"></script>${notesPluginTag}${customJsTag}
     <script>
       Reveal.initialize({
         hash: true,
         transition: "${transition}",
-        center: false
+        center: false,
+        plugins: (typeof RevealNotes !== "undefined") ? [RevealNotes] : []
       });
     </script>
   </body>
@@ -274,6 +281,7 @@ export function buildPreviewHtml(
   const customJsTag = customJsUrl
     ? `\n    <script src="${customJsUrl}"></script>`
     : "";
+  const notesPluginTag = `\n    <script src="${revealBase}/plugin/notes/notes.js"></script>`;
 
   return `<!doctype html>
 <html>
@@ -308,7 +316,7 @@ export function buildPreviewHtml(
       <div class="slides">${slideHtml || ""}</div>
     </div>
 
-    <script src="${revealBase}/reveal.js"></script>${customJsTag}
+    <script src="${revealBase}/reveal.js"></script>${notesPluginTag}${customJsTag}
     <script>${PREVIEW_SMALL_JS}</script>
 
     <script>
@@ -320,7 +328,8 @@ export function buildPreviewHtml(
               hash:false, controls:false, progress:false, keyboard:false,
               overview:false, touch:false, fragments:false, autoAnimate:false,
               autoSlide:false, transition:'none', slideNumber:false,
-              autoPlayMedia:false, minScale:0.0
+              autoPlayMedia:false, minScale:0.0,
+              plugins: (typeof RevealNotes !== "undefined") ? [RevealNotes] : []
             });
           } catch(e) {}
         }
