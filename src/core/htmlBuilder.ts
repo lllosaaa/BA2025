@@ -107,10 +107,12 @@ function resolveResourceUrl(path?: string | null): string | null {
  * Escape unsafe HTML characters.
  */
 export function escapeHtml(s: string): string {
-  return s.replace(/[&<>"']/g, (c) =>
-    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[
-      c
-    ] as string)
+  return s.replace(
+    /[&<>"']/g,
+    (c) =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[
+        c
+      ] as string)
   );
 }
 
@@ -128,6 +130,36 @@ const LAYOUT_CSS = `
 /* Hide presenter notes in slide view; visible only in speaker console */
 .reveal aside.notes {
   display: none !important;
+}
+
+/* Default slides: title on top, body centered (when present) */
+.reveal section .default-slide {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 1.5rem 3rem 2rem;
+  gap: 1.25rem;
+}
+
+.reveal section .default-slide.has-title {
+  justify-content: flex-start;
+}
+
+.reveal section .default-slide .default-title {
+  width: 100%;
+  margin-bottom: 0.25rem;
+}
+
+.reveal section .default-slide.has-title .default-body {
+  margin-top: auto;
+  margin-bottom: auto;
+  width: 100%;
+}
+
+.reveal section .default-slide .default-body {
+  width: 100%;
 }
 
 /* TITLE layout (one big title + two columns below) */
@@ -290,7 +322,8 @@ export function buildPresentationHtml(
     ? `\n    <script src="${customJsUrl}"></script>`
     : "";
   const notesPluginTag = `\n    <script src="${revealRoot}/plugin/notes/notes.js"></script>`;
-  const highlightCssTag = `\n    <link rel="stylesheet" href="${revealRoot}/plugin/highlight/monokai.css">` +
+  const highlightCssTag =
+    `\n    <link rel="stylesheet" href="${revealRoot}/plugin/highlight/monokai.css">` +
     `\n    <link rel="stylesheet" href="${revealRoot}/plugin/highlight/line-numbers.css">`;
   const highlightJsTag = `\n    <script src="${revealRoot}/plugin/highlight/highlight.js"></script>`;
 
@@ -333,7 +366,7 @@ export function buildPresentationHtml(
       Reveal.initialize({
         hash: true,
         transition: "${transition}",
-        center: false,
+        center: true,
         plugins: revealPlugins
       });
     </script>
@@ -349,7 +382,13 @@ export function buildPresentationHtml(
  */
 export function buildPreviewHtml(
   slideHtml: string,
-  opts?: { title?: string; theme?: string; revealVersion?: string; customCss?: string; customJs?: string }
+  opts?: {
+    title?: string;
+    theme?: string;
+    revealVersion?: string;
+    customCss?: string;
+    customJs?: string;
+  }
 ) {
   const title = opts?.title ?? "Preview";
 
@@ -368,7 +407,8 @@ export function buildPreviewHtml(
     ? `\n    <script src="${customJsUrl}"></script>`
     : "";
   const notesPluginTag = `\n    <script src="${revealRoot}/plugin/notes/notes.js"></script>`;
-  const highlightCssTag = `\n    <link rel="stylesheet" href="${revealRoot}/plugin/highlight/monokai.css">` +
+  const highlightCssTag =
+    `\n    <link rel="stylesheet" href="${revealRoot}/plugin/highlight/monokai.css">` +
     `\n    <link rel="stylesheet" href="${revealRoot}/plugin/highlight/line-numbers.css">`;
   const highlightJsTag = `\n    <script src="${revealRoot}/plugin/highlight/highlight.js"></script>`;
 

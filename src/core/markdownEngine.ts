@@ -81,6 +81,24 @@ function extractNotes(md: string): { body: string; notes: string | null } {
   return { body, notes: notesText.trim() ? notesText : null };
 }
 
+/**
+ * Extract top-level title (# ...) and the remaining body for default slides.
+ */
+function splitDefaultTitle(md: string): { titleMd: string | null; bodyMd: string } {
+  const lines = md.trimStart().split(/\r?\n/);
+  let idx = 0;
+  while (idx < lines.length && lines[idx].trim() === "") idx++;
+
+  const first = lines[idx] || "";
+  if (first.startsWith("# ")) {
+    const titleMd = first;
+    const bodyMd = lines.slice(idx + 1).join("\n").trimStart();
+    return { titleMd, bodyMd };
+  }
+
+  return { titleMd: null, bodyMd: md.trimStart() };
+}
+
 
 import { unified } from "unified";
 import remarkParse from "remark-parse";
@@ -328,7 +346,16 @@ export async function convertSlidesToHtml(
       // ---------------------------------------------------------
       // DEFAULT: normal slide
       // ---------------------------------------------------------
-      const defaultHtml = await mdToHtml(body);
+      const { titleMd, bodyMd } = splitDefaultTitle(body);
+      const [titleHtml, bodyHtml] = await Promise.all([
+        titleMd ? mdToHtml(titleMd) : Promise.resolve(""),
+        mdToHtml(bodyMd),
+      ]);
+
+      const defaultHtml = `<div class="default-slide${
+        titleMd ? " has-title" : ""
+      }">${titleMd ? `<div class="default-title">${titleHtml}</div>` : ""}<div class="default-body">${bodyHtml}</div></div>`;
+
       verticalHtml.push({ html: defaultHtml + notePart, layout: null });
     }
 
