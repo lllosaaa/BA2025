@@ -433,7 +433,7 @@ export default function EditorPage({ initialContent, projectInfo, projectMetadat
                 flexDirection: "column",
                 background: "#1a1b1f",
                 borderRight: "1px solid #2a2b31",
-                width: 64,
+                width: 80,
                 flexShrink: 0,
                 height: "100%",
                 overflow: "visible",
@@ -501,17 +501,17 @@ export default function EditorPage({ initialContent, projectInfo, projectMetadat
           style={{ display: "flex", flexDirection: "row", height: "100%", width: "100%", overflow: "hidden" }}
         >
           <div
-            style={{
-              display: "flex",
-              flexDirection: "column",
-              background: "#1a1b1f",
-              borderRight: "1px solid #2a2b31",
-              width: 64,
-              flexShrink: 0,
-              height: "100%",
-              overflow: "visible",
-              position: "relative",
-              zIndex: 10,
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                background: "#1a1b1f",
+                borderRight: "1px solid #2a2b31",
+                width: 80,
+                flexShrink: 0,
+                height: "100%",
+                overflow: "visible",
+                position: "relative",
+                zIndex: 10,
             }}
           >
             <InsertToolbar

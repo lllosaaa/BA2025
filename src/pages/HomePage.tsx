@@ -60,7 +60,7 @@ export default function HomePage({ onNew, onOpen }: HomePageProps) {
 
   return (
     <div className="homepage">
-      <h1 className="title">Welcome to Presenter</h1>
+      <h1 className="title">Welcome to mdslide</h1>
 
       <div className="actions">
         <button className="btn" onClick={handleNewProject}>

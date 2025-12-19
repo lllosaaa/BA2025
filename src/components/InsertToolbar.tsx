@@ -33,57 +33,57 @@ interface InsertToolbarProps {
 const LAYOUT_TITLE_2COLS = `
 ---
 <!-- .slide: data-layout="two-columns" -->
-# Titolo della slide
+# Slide title
 
-Contenuto colonna sinistra...
+Left column content...
 ***
-Contenuto colonna destra...
+Right column content...
 `;
 
 const LAYOUT_COLS_3 = `
 ---
 <!-- .slide: data-layout="cols-3" -->
 
-Colonna 1...
+Column 1...
 ***
-Colonna 2...
+Column 2...
 ***
-Colonna 3...
+Column 3...
 `;
 
 const LAYOUT_TITLE_COLS_3 = `
 ---
 <!-- .slide: data-layout="title-cols-3" -->
-# Titolo principale
-Sottotitolo o descrizione breve.
+# Title
+Subtitle or short description.
 
 ***
-Colonna 1...
+Column 1...
 
 ***
-Colonna 2...
+Column 2...
 
 ***
-Colonna 3...
+Column 3...
 `;
 
 const LAYOUT_TITLE_GRID_4 = `
 ---
 <!-- .slide: data-layout="title-grid-4" -->
-# Titolo sezione
-Sottotitolo o testo introduttivo.
+# Title of the slide
+
 
 ***
-Punto 1 o card 1
+Card 1
 
 ***
-Punto 2 o card 2
+Card 2
 
 ***
-Punto 3 o card 3
+Card 3
 
 ***
-Punto 4 o card 4
+Card 4
 `;
 
 
@@ -131,39 +131,39 @@ export default function InsertToolbar({ projectInfo, onInsert }: InsertToolbarPr
       title: "Slide",
       buttons: [
         {
-          label: "New Slide (---)",
+          label: "New slide (---)",
           icon: <Plus size={18} />,
-          snippet: "\n---\n# Slide Title\n\nSlide content\n",
+          snippet: "\n---\n# Slide title\n\nSlide content\n",
         },
         {
           label: "Sub-slide (--)",
           icon: <CornerDownRight size={18} />,
-          snippet: "\n--\n## Subslide Title\n\nSubslide content\n",
+          snippet: "\n--\n## Sub-slide title\n\nSub-slide content\n",
         },
       ],
     },
     {
-      title: "Testo",
+      title: "Text",
       buttons: [
         { label: "Heading 1 (#)", icon: <Type size={18} />, snippet: "# " },
         {
-          label: "Bullet List (-)",
+          label: "Bullet list (-)",
           icon: <List size={18} />,
           snippet: "- Item 1\n- Item 2\n- Item 3\n",
         },
         {
-          label: "Numbered List (1.)",
+          label: "Numbered list (1.)",
           icon: <ListOrdered size={18} />,
           snippet: "1. First\n2. Second\n3. Third\n",
         },
-        { label: "Quote Block", icon: <Quote size={18} />, snippet: "> Quote here\n>" },
+        { label: "Quote block", icon: <Quote size={18} />, snippet: "> Quote here\n>" },
         {
-          label: "Speaker Note",
+          label: "Speaker note",
           icon: <MessageSquare size={18} />,
           snippet: "note:\nSpeaker notes here...\n",
         },
         {
-          label: "Code Block",
+          label: "Code block",
           icon: <Code2 size={18} />,
           snippet: "```js {data-line-numbers}\nconsole.log('Hello');\n```",
         },
@@ -172,17 +172,17 @@ export default function InsertToolbar({ projectInfo, onInsert }: InsertToolbarPr
     {
       title: "Layout",
       buttons: [
-        { label: "Title + 2 Cols", icon: <Columns size={18} />, snippet: LAYOUT_TITLE_2COLS },
-        { label: "3 Cols", icon: <Columns size={18} />, snippet: LAYOUT_COLS_3 },
-        { label: "Title + 3 Cols", icon: <LayoutGrid size={18} />, snippet: LAYOUT_TITLE_COLS_3 },
-        { label: "Title + Grid 2x2", icon: <LayoutGrid size={18} />, snippet: LAYOUT_TITLE_GRID_4 },
+        { label: "Title + 2 columns", icon: <Columns size={18} />, snippet: LAYOUT_TITLE_2COLS },
+        { label: "3 columns", icon: <Columns size={18} />, snippet: LAYOUT_COLS_3 },
+        { label: "Title + 3 columns", icon: <LayoutGrid size={18} />, snippet: LAYOUT_TITLE_COLS_3 },
+        { label: "Title + 2x2 grid", icon: <LayoutGrid size={18} />, snippet: LAYOUT_TITLE_GRID_4 },
       ],
     },
     {
       title: "Media",
       buttons: [
         {
-          label: "Insert Image",
+          label: "Insert image",
           icon: <ImageIcon size={18} />,
           onClick: handleInsertImage,
         },
@@ -200,7 +200,7 @@ export default function InsertToolbar({ projectInfo, onInsert }: InsertToolbarPr
         flexDirection: "column",
         alignItems: "stretch",
         gap: 12,
-        padding: "8px 10px",
+        padding: "10px 12px 10px 16px",
         height: "100%",
         overflow: "visible",
         position: "relative",
