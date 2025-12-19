@@ -9,10 +9,9 @@ import { open, message } from "@tauri-apps/plugin-dialog";
 import { join } from "@tauri-apps/api/path";
 import { invoke } from "@tauri-apps/api/core";
 
-import { makeProjectInfo, loadSlides } from "./project";
+import { makeProjectInfo, loadSlides, loadMetadata } from "./project";
 import type { OpenedProject } from "./types";
-import {exists} from "@tauri-apps/plugin-fs";
-import { addRecentFile } from "./recent";
+import { exists } from "@tauri-apps/plugin-fs";
 
 /**
  * Lets the user pick a base folder where the project will be created.
@@ -40,14 +39,19 @@ export async function createProjectAt(
   // Rust creates directory and initial files
   await invoke("create_project", { path: projectDir });
 
+  // 🔥 Tell backend the projectDir for project:// protocol
+  await invoke("set_project_dir", { path: projectDir });
+
   // Load project info and slides
   const info = await makeProjectInfo(projectDir);
-  const content = await loadSlides(info);
-
-  // Add to recent projects
-  await addRecentFile(projectDir);
-
-  return { info, content };
+  try {
+    const content = await loadSlides(info);
+    const metadata = await loadMetadata(info);
+    return { info, content, metadata };
+  } catch (err: any) {
+    console.error("Unable to read project files (create):", err);
+    return null;
+  }
 }
 
 /**
@@ -73,17 +77,25 @@ export async function openExistingProject(): Promise<OpenedProject | null> {
     return null;
   }
 
+  // 🔥 Important: set project directory for asset protocol
+  await invoke("set_project_dir", { path: dir });
+
   const info = await makeProjectInfo(dir);
-  const content = await loadSlides(info);
-
-  // Add to recent list
-  await addRecentFile(dir);
-
-  return { info, content };
+  try {
+    const content = await loadSlides(info);
+    const metadata = await loadMetadata(info);
+    return { info, content, metadata };
+  } catch (err: any) {
+    await message(
+      `Unable to read project files:\n${err?.message ?? err}`,
+      { title: "Permission error" }
+    );
+    return null;
+  }
 }
 
 // ---------------------------------------------------------
-// Import an image into <projectDir>/images/
+// Import an image into <projectDir>/assets/
 //
 // Returns: relative path to be used in Markdown.
 // ---------------------------------------------------------
@@ -96,4 +108,3 @@ export async function importImageToProject(
     sourcePath,
   });
 }
-

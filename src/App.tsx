@@ -18,7 +18,7 @@ import { invoke } from "@tauri-apps/api/core";
 export default function App() {
   const [route, setRoute] = useState<"home" | "editor">("home");
 
-  // OpenedProject = { info: ProjectInfo, content: string }
+  // OpenedProject = { info: ProjectInfo, metadata: ProjectMetadata, content: string }
   const [project, setProject] = useState<OpenedProject | null>(null);
 
   const [initialized, setInitialized] = useState(false);
@@ -89,6 +89,7 @@ export default function App() {
     <EditorPage
       initialContent={project.content}
       projectInfo={project.info}
+      projectMetadata={project.metadata}
       onBack={() => {
         setRoute("home");
       }}

@@ -7,11 +7,12 @@
 //  - InsertToolbar
 // ----------------------------------------------------
 
-import { useState, useCallback, useRef, useMemo, useEffect } from "react";
+import { useState, useCallback, useRef, useEffect } from "react";
 import PreviewThumbnails, { PreviewThumbnailsRef } from "../components/PreviewThumbnails";
 import Preview from "../components/Preview";
 import { buildExportHtml, exportHtml as exportHtmlDialog } from "../core/exportHtml";
-import { saveSlides } from "../core/project";
+import { saveSlides, saveMetadata } from "../core/project";
+import type { ProjectMetadata } from "../core/project";
 import "../styles.css";
 import { invoke } from "@tauri-apps/api/core";
 import MonacoEditor, { MonacoEditorRef } from "../components/MonacoEditor";
@@ -20,6 +21,16 @@ import InsertToolbar from "../components/InsertToolbar";
 import { parseFrontmatter } from "../core/frontmatter";
 import { updateFrontmatterKey } from "../core/frontmatterUpdate";
 import type { ProjectInfo } from "../core/project";
+
+const CUSTOM_CSS_PATH = "project://assets/custom.css";
+
+function coerceTitle(value: any, fallback: string): string {
+  if (typeof value === "string") {
+    const t = value.trim();
+    if (t.length > 0) return t;
+  }
+  return fallback;
+}
 
 // ----------------------------------------------------
 // Simple debounce hook
@@ -39,23 +50,33 @@ function useDebouncedValue<T>(value: T, delay: number): T {
 interface EditorPageProps {
   initialContent: string;
   projectInfo: ProjectInfo;
+  projectMetadata: ProjectMetadata;
   onBack: () => void;
 }
 
 // ----------------------------------------------------
 // Component
 // ----------------------------------------------------
-export default function EditorPage({ initialContent, projectInfo, onBack }: EditorPageProps) {
+export default function EditorPage({ initialContent, projectInfo, projectMetadata, onBack }: EditorPageProps) {
   const [code, setCode] = useState<string>(initialContent);
+
+  const initialFM = parseFrontmatter(initialContent).data;
+  const resolvedMetadata: ProjectMetadata = {
+    ...projectMetadata,
+    theme: projectMetadata.theme ?? initialFM.theme,
+    transition: projectMetadata.transition ?? initialFM.transition,
+  };
+  const [metadata, setMetadata] = useState<ProjectMetadata>(resolvedMetadata);
 
   const [tab, setTab] = useState<"edit+thumbs" | "editor" | "preview">("edit+thumbs");
   const [leftWidth, setLeftWidth] = useState<number>(60);
   const [forceReloadKey, setForceReloadKey] = useState<number>(0);
   const [isExporting, setIsExporting] = useState<boolean>(false);
   const [isDragging, setIsDragging] = useState(false);
+  const isPreviewTab = tab === "preview";
+  const customCssEnabled = (metadata.custom_css ?? "").includes("assets/custom.css");
 
-  const initialFM = parseFrontmatter(initialContent).data;
-  const initialTheme = initialFM.theme ?? "black";
+  const initialTheme = resolvedMetadata.theme ?? initialFM.theme ?? "black";
   const [theme, setTheme] = useState<string>(initialTheme);
 
   const [showExportPopup, setShowExportPopup] = useState<boolean>(false);
@@ -66,33 +87,83 @@ export default function EditorPage({ initialContent, projectInfo, onBack }: Edit
 
   const debouncedCode = useDebouncedValue(code, 300);
 
-  const htmlExport = useMemo(
-    () => buildExportHtml(debouncedCode, "Presentation", theme),
-    [debouncedCode, theme]
-  );
-
   const frontmatter = parseFrontmatter(code).data;
-  const fmTitle = frontmatter.title?.trim() || "Presentation";
+  const fmTitle = coerceTitle(frontmatter.title, coerceTitle(metadata.title, "Presentation"));
+  const themeSelectValue = customCssEnabled ? "custom" : theme;
 
   // ----------------------------------------------------
-  // Theme change → update frontmatter automatically
+  // FIX #1 — Build HTML for export WITHOUT project://
+  // ----------------------------------------------------
+  const [htmlExport, setHtmlExport] = useState<string>("");
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function build() {
+      try {
+        // Disable project:// rewriting inside markdownEngine
+        (window as any).__TAURI_EXPORT_MODE__ = true;
+
+        const html = await buildExportHtml(debouncedCode, fmTitle, theme, metadata);
+
+        (window as any).__TAURI_EXPORT_MODE__ = false;
+
+        if (!cancelled) setHtmlExport(html);
+      } catch (err) {
+        console.error("Error building export HTML:", err);
+        (window as any).__TAURI_EXPORT_MODE__ = false;
+      }
+    }
+
+    build();
+    return () => { cancelled = true; };
+  }, [debouncedCode, fmTitle, theme, metadata]);
+
+  // ----------------------------------------------------
+  // Theme change → update frontmatter
   // ----------------------------------------------------
   function handleThemeChange(newTheme: string) {
+    if (newTheme === "custom") {
+      const baseTheme = "white";
+      setTheme(baseTheme);
+      setMetadata((prev) => ({
+        ...prev,
+        theme: baseTheme,
+        custom_css: CUSTOM_CSS_PATH,
+      }));
+      setCode((prev) => updateFrontmatterKey(prev, "theme", baseTheme));
+      return;
+    }
+
     setTheme(newTheme);
+    setMetadata((prev) => ({
+      ...prev,
+      theme: newTheme,
+      custom_css: "",
+    }));
     setCode((prev) => updateFrontmatterKey(prev, "theme", newTheme));
   }
 
   // ----------------------------------------------------
-  // Smart save
+  // Transition change → update metadata (+ frontmatter for compatibility)
+  // ----------------------------------------------------
+  function handleTransitionChange(newTransition: string) {
+    setMetadata((prev) => ({ ...prev, transition: newTransition }));
+    setCode((prev) => updateFrontmatterKey(prev, "transition", newTransition));
+  }
+
+  // ----------------------------------------------------
+  // Save slides
   // ----------------------------------------------------
   const handleSmartSave = useCallback(async () => {
     try {
       await saveSlides(projectInfo, code);
+      await saveMetadata(projectInfo, metadata);
       alert("Saved successfully");
     } catch (err) {
       alert(`Error saving file:\n${err}`);
     }
-  }, [code, projectInfo]);
+  }, [code, projectInfo, metadata]);
 
   // ----------------------------------------------------
   // EXPORT HTML
@@ -100,19 +171,33 @@ export default function EditorPage({ initialContent, projectInfo, onBack }: Edit
   const handleExportHtml = useCallback(async () => {
     try {
       setShowExportPopup(false);
-      await exportHtmlDialog(code, fmTitle, theme, projectInfo.projectDir);
+
+      (window as any).__TAURI_EXPORT_MODE__ = true;
+
+      await exportHtmlDialog(code, fmTitle, theme, metadata, projectInfo.projectDir);
+
+      (window as any).__TAURI_EXPORT_MODE__ = false;
+
     } catch (err) {
+      (window as any).__TAURI_EXPORT_MODE__ = false;
       alert(`Error exporting HTML:\n${err}`);
     }
-  }, [code, theme, fmTitle, projectInfo.projectDir]);
+  }, [code, theme, fmTitle, projectInfo.projectDir, metadata]);
 
   // ----------------------------------------------------
-  // EXPORT PDF (Rust)
+  // EXPORT PDF
   // ----------------------------------------------------
   const handleExportPdf = useCallback(async () => {
     try {
       setShowExportPopup(false);
       setIsExporting(true);
+
+      if (!htmlExport) {
+        alert("Internal error: export HTML was not generated.");
+        return;
+      }
+
+      (window as any).__TAURI_EXPORT_MODE__ = true;
 
       const result = await invoke<string>("export_pdf", {
         htmlcontent: htmlExport,
@@ -120,8 +205,11 @@ export default function EditorPage({ initialContent, projectInfo, onBack }: Edit
         projectDir: projectInfo.projectDir,
       });
 
+      (window as any).__TAURI_EXPORT_MODE__ = false;
+
       alert(`PDF exported successfully:\n${result}`);
     } catch (err) {
+      (window as any).__TAURI_EXPORT_MODE__ = false;
       alert(`Error exporting PDF:\n${err}`);
     } finally {
       setIsExporting(false);
@@ -129,7 +217,7 @@ export default function EditorPage({ initialContent, projectInfo, onBack }: Edit
   }, [htmlExport, fmTitle, projectInfo.projectDir]);
 
   // ----------------------------------------------------
-  // SPLITTER DRAGGING
+  // Splitter dragging
   // ----------------------------------------------------
   const startDrag = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
     setIsDragging(true);
@@ -161,7 +249,7 @@ export default function EditorPage({ initialContent, projectInfo, onBack }: Edit
   // ----------------------------------------------------
   return (
     <div className="app">
-      {/* PDF LOADING OVERLAY */}
+      {/* Export overlay */}
       {isExporting && (
         <div className="loading-overlay">
           <div className="loading-box">
@@ -171,7 +259,7 @@ export default function EditorPage({ initialContent, projectInfo, onBack }: Edit
         </div>
       )}
 
-      {/* EXPORT POPUP */}
+      {/* Export popup */}
       {showExportPopup && (
         <div
           style={{
@@ -252,50 +340,72 @@ export default function EditorPage({ initialContent, projectInfo, onBack }: Edit
         </div>
       )}
 
-
-      {/* TOP BAR — hidden in preview */}
-    {tab !== "preview" && (
+      {/* Top bar */}
+      {!isPreviewTab && (
       <div className="topbar">
         <div className="left">
           <button onClick={onBack}>← Home</button> &nbsp;
           <strong>{projectInfo.projectDir.split("/").pop()}</strong>
         </div>
 
-        <div className="center">
+        <div className="center view-switch">
           <button className={tab === "edit+thumbs" ? "active" : ""} onClick={() => setTab("edit+thumbs")}>
             Editor + Thumbnails
           </button>
           <button className={tab === "editor" ? "active" : ""} onClick={() => setTab("editor")}>
             Editor
           </button>
-          <button className={"preview"} onClick={() => setTab("preview")}>
+          <button className={isPreviewTab ? "active" : ""} onClick={() => setTab("preview")}>
             Preview
           </button>
         </div>
 
-        <div className="right">
-          <label htmlFor="themeSelect">Theme:</label>
-          <select id="themeSelect" value={theme} onChange={(e) => handleThemeChange(e.target.value)}>
-            <option value="black">Black</option>
-            <option value="white">White</option>
-            <option value="moon">Moon</option>
-            <option value="night">Night</option>
-            <option value="simple">Simple</option>
-            <option value="serif">Serif</option>
-            <option value="solarized">Solarized</option>
-          </select>
+        <div className="right controls">
+          <div className="control-group">
+            <label htmlFor="themeSelect">Theme</label>
+            <select
+              id="themeSelect"
+              className="control-select"
+              value={themeSelectValue}
+              onChange={(e) => handleThemeChange(e.target.value)}
+            >
+              <option value="black">Black</option>
+              <option value="white">White</option>
+              <option value="moon">Moon</option>
+              <option value="night">Night</option>
+              <option value="simple">Simple</option>
+              <option value="serif">Serif</option>
+              <option value="solarized">Solarized</option>
+              <option value="custom">Custom (assets/custom.css)</option>
+            </select>
+          </div>
 
-          <button onClick={handleSmartSave}>Save</button>
-          <button onClick={() => setShowExportPopup(true)}>Export…</button>
+          <div className="control-group">
+            <label htmlFor="transitionSelect">Transition</label>
+            <select
+              id="transitionSelect"
+              className="control-select"
+              value={metadata.transition ?? "fade"}
+              onChange={(e) => handleTransitionChange(e.target.value)}
+            >
+              <option value="fade">Fade</option>
+              <option value="slide">Slide</option>
+              <option value="convex">Convex</option>
+              <option value="concave">Concave</option>
+              <option value="zoom">Zoom</option>
+              <option value="none">None</option>
+            </select>
+          </div>
+
+          <div className="actions">
+            <button className="ghost" onClick={handleSmartSave}>Save</button>
+            <button onClick={() => setShowExportPopup(true)}>Export</button>
+          </div>
         </div>
       </div>
-    )}
+      )}
 
-
-
-      {/* ----------------------------------------------- */}
-      {/* TAB: EDITOR + THUMBNAILS */}
-      {/* ----------------------------------------------- */}
+      {/* Tab: editor + thumbnails */}
       {tab === "edit+thumbs" && (
         <div
           className="split-container"
@@ -306,7 +416,7 @@ export default function EditorPage({ initialContent, projectInfo, onBack }: Edit
           onPointerCancel={endDrag}
           onPointerLeave={endDrag}
         >
-          {/* LEFT EDITOR PANE */}
+          {/* Editor */}
           <section
             className="pane editor-pane"
             style={{
@@ -323,7 +433,7 @@ export default function EditorPage({ initialContent, projectInfo, onBack }: Edit
                 flexDirection: "column",
                 background: "#1a1b1f",
                 borderRight: "1px solid #2a2b31",
-                width: 48,
+                width: 80,
                 flexShrink: 0,
                 height: "100%",
                 overflow: "visible",
@@ -348,7 +458,7 @@ export default function EditorPage({ initialContent, projectInfo, onBack }: Edit
             </div>
           </section>
 
-          {/* MIDDLE RESIZER */}
+          {/* Resizer */}
           <div
             className={`resizer ${isDragging ? "active" : ""}`}
             onPointerDown={startDrag}
@@ -359,7 +469,7 @@ export default function EditorPage({ initialContent, projectInfo, onBack }: Edit
             }}
           />
 
-          {/* RIGHT THUMBNAILS */}
+          {/* Thumbnail pane */}
           <section
             className="pane thumbnails-pane"
             style={{
@@ -375,32 +485,33 @@ export default function EditorPage({ initialContent, projectInfo, onBack }: Edit
                 title="Preview"
                 forceReloadKey={forceReloadKey}
                 theme={theme}
+                revealVersion={metadata.reveal_version}
+                customCss={metadata.custom_css}
+                customJs={metadata.custom_js}
               />
             </div>
           </section>
         </div>
       )}
 
-      {/* ----------------------------------------------- */}
-      {/* TAB: FULL EDITOR */}
-      {/* ----------------------------------------------- */}
+      {/* Tab: full editor */}
       {tab === "editor" && (
         <section
           className="pane editor-pane fullscreen"
           style={{ display: "flex", flexDirection: "row", height: "100%", width: "100%", overflow: "hidden" }}
         >
           <div
-            style={{
-              display: "flex",
-              flexDirection: "column",
-              background: "#1a1b1f",
-              borderRight: "1px solid #2a2b31",
-              width: 48,
-              flexShrink: 0,
-              height: "100%",
-              overflow: "visible",
-              position: "relative",
-              zIndex: 10,
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                background: "#1a1b1f",
+                borderRight: "1px solid #2a2b31",
+                width: 80,
+                flexShrink: 0,
+                height: "100%",
+                overflow: "visible",
+                position: "relative",
+                zIndex: 10,
             }}
           >
             <InsertToolbar
@@ -421,53 +532,53 @@ export default function EditorPage({ initialContent, projectInfo, onBack }: Edit
         </section>
       )}
 
-      {/* ----------------------------------------------- */}
-      {/* TAB: FULLSCREEN PREVIEW */}
-      {/* ----------------------------------------------- */}
+      {/* Fullscreen Preview */}
       {tab === "preview" && (
-      <div
-        style={{
-          position: "relative",
-          height: "100%",
-          width: "100%",
-          background: "#000",
-        }}
-      >
-        {/* BACK BUTTON */}
-        <button
-          onClick={() => setTab("edit+thumbs")}
+        <div
           style={{
-            position: "absolute",
-            top: 16,
-            left: 16,
-            zIndex: 9999,
-            padding: "8px 14px",
-            borderRadius: "6px",
-            background: "rgba(0,0,0,0.7)",
-            color: "white",
-            border: "1px solid #333",
-            cursor: "pointer",
-            fontSize: "0.9rem",
-            backdropFilter: "blur(4px)",
-          }}
-        >
-          ← Back
-        </button>
-
-        {/* FULLSCREEN PREVIEW */}
-        <section
-          className="pane preview-pane fullscreen"
-          style={{
+            position: "relative",
             height: "100%",
             width: "100%",
-            overflow: "hidden",
+            background: "#000",
           }}
         >
-          <Preview code={debouncedCode} mode="fullscreen" theme={theme} />
-        </section>
-      </div>
-    )}
+          <button
+            onClick={() => setTab("edit+thumbs")}
+            style={{
+              position: "absolute",
+              top: 16,
+              left: 16,
+              zIndex: 9999,
+              padding: "8px 14px",
+              borderRadius: "6px",
+              background: "rgba(0,0,0,0.7)",
+              color: "white",
+              border: "1px solid #333",
+              cursor: "pointer",
+              fontSize: "0.9rem",
+              backdropFilter: "blur(4px)",
+            }}
+          >
+            ← Back
+          </button>
 
+          <section
+            className="pane preview-pane fullscreen"
+            style={{
+              height: "100%",
+              width: "100%",
+              overflow: "hidden",
+            }}
+          >
+            <Preview
+              code={debouncedCode}
+              mode="fullscreen"
+              theme={theme}
+              metadata={metadata}
+            />
+          </section>
+        </div>
+      )}
     </div>
   );
 }

@@ -1,72 +1,38 @@
 // src/components/Preview.tsx
 // ----------------------------------------------------
-// Live Reveal.js preview using unified buildPresentationHtml.
-// Fixes TypeScript errors, proper cleanups, strict props typing.
+// Live Reveal.js preview using unified RevealFrame.
+// NOW uses project:// protocol for images
 // ----------------------------------------------------
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { parseFrontmatter } from "../core/frontmatter";
-import { markdownToHtml } from "../core/markdownPipeline";
+import { markdownToSlidesHtml } from "../core/markdownEngine";
 import { mdxSectionToHtml } from "../core/mdxRuntime";
-import { buildPresentationHtml } from "../core/presentationHtml";
+import { buildPresentationHtml } from "../core/htmlBuilder";
+import RevealFrame from "./RevealFrame";
+import type { ProjectMetadata } from "../core/project";
 
-import { readFile } from "@tauri-apps/plugin-fs";
-import { extname } from "@tauri-apps/api/path";
-
-// ----------------------------------------------------
-// Types
-// ----------------------------------------------------
-interface PreviewProps {
-  code: string;
-  mode: "split" | "fullscreen";
-  theme: string;
-}
-
-// ----------------------------------------------------
-// Inline image converter
-// ----------------------------------------------------
-async function inlineImages(html: string, projectDir: string): Promise<string> {
-  const imgRegex = /<img[^>]+src="([^"]+)"/g;
-  let output = html;
-
-  for (const match of html.matchAll(imgRegex)) {
-    const path = match[1];
-    if (path.startsWith("http")) continue;
-
-    const full = `${projectDir}/${path}`;
-    try {
-      const bytes = await readFile(full);
-
-      const bin = String.fromCharCode(...bytes);
-      const base64 = btoa(bin);
-
-      const ext = (await extname(path)).toLowerCase();
-      const mime =
-        ext === ".jpg" || ext === ".jpeg"
-          ? "image/jpeg"
-          : ext === ".gif"
-          ? "image/gif"
-          : ext === ".webp"
-          ? "image/webp"
-          : "image/png";
-
-      output = output.replace(path, `data:${mime};base64,${base64}`);
-    } catch (e) {
-      console.error("Inline image failed:", full, e);
-    }
+function coerceTitle(value: any, fallback: string): string {
+  if (typeof value === "string") {
+    const t = value.trim();
+    if (t.length > 0) return t;
   }
-
-  return output;
+  return fallback;
 }
 
+// ----------------------------------------------------
+// MDX detection helper
+// ----------------------------------------------------
 function looksLikeMdx(src: string) {
   const hasJSX = /<\/?[A-Z][A-Za-z0-9]*\b/.test(src);
   const jsxInsideFence = /```[\s\S]*<\/?[A-Z]/.test(src);
   return hasJSX && !jsxInsideFence;
 }
 
+// ----------------------------------------------------
+// Basic slide splitter
+// ----------------------------------------------------
 function splitSlides(src: string): string[] {
-  if (!src) return [];
   const norm = src.replace(/\r\n/g, "\n").replace(/\n-{2,}\n/g, "\n---\n");
   return norm
     .split(/\n\s*---+\s*\n/g)
@@ -77,17 +43,25 @@ function splitSlides(src: string): string[] {
 // ----------------------------------------------------
 // Component
 // ----------------------------------------------------
-export default function Preview({ code, mode, theme }: PreviewProps) {
-  const iframeRef = useRef<HTMLIFrameElement>(null);
+export default function Preview({
+  code,
+  mode,
+  theme,
+  metadata,
+}: {
+  code: string;
+  mode: "split" | "fullscreen";
+  theme: string;
+  metadata?: ProjectMetadata;
+}) {
   const [iframeHtml, setIframeHtml] = useState("");
 
   const { data: fmData, content } = useMemo(() => parseFrontmatter(code), [code]);
-  const effectiveTheme = fmData?.theme ?? theme;
-  const isMDX = useMemo(() => looksLikeMdx(code), [code]);
+  const effectiveTheme = metadata?.theme ?? fmData?.theme ?? theme;
+  const effectiveTransition = metadata?.transition ?? fmData?.transition ?? "slide";
+  const effectiveTitle = coerceTitle(fmData?.title, coerceTitle(metadata?.title, "Preview"));
+  const isMDX = looksLikeMdx(code);
 
-  // ----------------------------------------------------
-  // Build unified HTML (slides + Reveal wrapper)
-  // ----------------------------------------------------
   useEffect(() => {
     let cancelled = false;
 
@@ -97,71 +71,44 @@ export default function Preview({ code, mode, theme }: PreviewProps) {
         return;
       }
 
-      const projectDir = (window as any).__TAURI_PROJECT_DIR__;
       const sections = splitSlides(content);
+      let rendered = "";
 
-      try {
-        let rendered = "";
-
-        if (isMDX) {
-          const chunks = await Promise.all(
-            sections.map((sec) => mdxSectionToHtml(sec, {}))
-          );
-          rendered = chunks.map((c) => `<section>${c}</section>`).join("\n");
-        } else {
-          const chunks = await Promise.all(
-            sections.map((p) => markdownToHtml(p))
-          );
-          rendered = chunks.map((c) => `<section>${c.html}</section>`).join("\n");
-        }
-
-        if (projectDir) {
-          rendered = await inlineImages(rendered, projectDir);
-        }
-
-        const finalHtml = buildPresentationHtml(rendered, {
-          title: fmData?.title ?? "Preview",
-          theme: effectiveTheme,
-          transition: fmData?.transition ?? "slide",
-        });
-
-        if (!cancelled) {
-          setIframeHtml(finalHtml);
-        }
-      } catch (err) {
-        console.error(err);
+      // ---- MDX mode ----
+      if (isMDX) {
+        const chunks = await Promise.all(
+          sections.map((sec) => mdxSectionToHtml(sec, {}))
+        );
+        rendered = chunks.map((c) => `<section>${c}</section>`).join("\n");
       }
+
+      // ---- Markdown mode ----
+      else {
+        const chunks = await Promise.all(
+          sections.map((p) => markdownToSlidesHtml(p))
+        );
+        rendered = chunks.flat().join("\n");
+      }
+
+      // No inlineImages needed anymore.
+
+      const html = buildPresentationHtml(rendered, {
+        title: effectiveTitle,
+        theme: effectiveTheme,
+        transition: effectiveTransition,
+        revealVersion: metadata?.reveal_version,
+        customCss: metadata?.custom_css,
+        customJs: metadata?.custom_js,
+      });
+
+      if (!cancelled) setIframeHtml(html);
     }
 
     build();
-
     return () => {
       cancelled = true;
     };
-  }, [code, content, isMDX, effectiveTheme]);
-
-  // ----------------------------------------------------
-  // Write into iframe
-  // ----------------------------------------------------
-  useEffect(() => {
-    const iframe = iframeRef.current;
-    if (!iframe) return;
-
-    if (!iframeHtml.trim()) {
-      const doc = iframe.contentDocument;
-      if (doc) {
-        doc.open();
-        doc.write("<html><body style='background:#000'></body></html>");
-        doc.close();
-      }
-      return;
-    }
-
-    const doc = iframe.contentDocument!;
-    doc.open();
-    doc.write(iframeHtml);
-    doc.close();
-  }, [iframeHtml]);
+  }, [code, content, isMDX, effectiveTheme, effectiveTransition, effectiveTitle, metadata]);
 
   return (
     <div
@@ -172,15 +119,7 @@ export default function Preview({ code, mode, theme }: PreviewProps) {
         overflow: "hidden",
       }}
     >
-      <iframe
-        ref={iframeRef}
-        style={{
-          width: "100%",
-          height: "100%",
-          border: "none",
-          background: "#000",
-        }}
-      />
+      <RevealFrame html={iframeHtml} reloadKey={iframeHtml.length} />
     </div>
   );
 }
