@@ -28,7 +28,7 @@
     "active": true,
     "targets": "all",
     "icon": [
-      "icons/mdslide_logo_2048.png"
+      "icons/mdslide_logo_2048_rgba.png"
     ],
     "resources": [
       "../node_modules",
