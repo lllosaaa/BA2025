@@ -1,5 +1,7 @@
 # mdslide
 
+<img width="1536" alt="domanda 14" src="https://github.zhaw.ch/user-attachments/assets/70e5ed6a-9d91-4a77-a03e-77d8e147b843" />
+
 mdslide is a cross-platform desktop editor for creating web-based presentations using Markdown and Reveal.js.
 The application combines a modern web-based user interface with a native backend, providing a lightweight, offline-first workflow for writing, previewing, and exporting presentations.
 
@@ -120,6 +122,9 @@ Layouts are applied at slide level and interpreted during rendering.
 
 ## Live Preview
 
+<img width="1536" alt="domanda 17" src="https://github.zhaw.ch/user-attachments/assets/91caa1ab-c5cc-4d78-92c3-30214479cff7" />
+
+
 * Markdown is parsed and converted into Reveal.js-compatible HTML
 * Preview is rendered inside an isolated iframe
 * Updates are propagated automatically without full reloads
@@ -128,6 +133,8 @@ Layouts are applied at slide level and interpreted during rendering.
 ---
 
 ## Export
+
+<img width="1536" alt="domanda 18" src="https://github.zhaw.ch/user-attachments/assets/30384d5c-603e-4781-8b51-10119086bef6" />
 
 ### HTML Export
 
