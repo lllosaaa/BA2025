@@ -1,4 +1,6 @@
 # mdslide
+<img width="141" alt="image" src="https://github.zhaw.ch/user-attachments/assets/31251b66-2887-48a1-bb05-250a543024a4" />
+
 
 <img width="1536" alt="domanda 14" src="https://github.zhaw.ch/user-attachments/assets/70e5ed6a-9d91-4a77-a03e-77d8e147b843" />
 
